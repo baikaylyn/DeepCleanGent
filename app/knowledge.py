@@ -148,6 +148,17 @@ class KnowledgeBase:
         return self.lookup(base_name, full_path, kind, what)
 
     # ------------------------------------------------------------ GitHub 同步
+    def _fetch_once(self, url, timeout=20):
+        req = urllib.request.Request(
+            url,
+            headers={"User-Agent": "DeepCleanGent/0.2", "Accept": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = resp.read(MAX_DOWNLOAD + 1)
+        if len(data) > MAX_DOWNLOAD:
+            raise RuntimeError("知识包文件超过 16 MB 上限")
+        return data
+
     def _fetch(self, url, timeout=20):
         url = (url or "").strip()
         if not url:
@@ -155,24 +166,29 @@ class KnowledgeBase:
         parsed = urllib.parse.urlparse(url)
         if parsed.scheme not in ("https", "http"):
             raise RuntimeError("知识包地址必须是 https:// 或 http://")
-        req = urllib.request.Request(
-            url,
-            headers={"User-Agent": "DeepCleanGent/0.1", "Accept": "application/json"},
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                data = resp.read(MAX_DOWNLOAD + 1)
-        except urllib.error.HTTPError as exc:
-            if exc.code == 404:
-                raise RuntimeError("知识包地址不存在（404），可能还没有发布 Release")
-            raise RuntimeError("下载知识包失败：HTTP %s" % exc.code)
-        except urllib.error.URLError as exc:
-            raise RuntimeError("连接知识包地址失败：%s" % getattr(exc, "reason", exc))
-        except Exception as exc:  # noqa: BLE001
-            raise RuntimeError("下载知识包失败：%s" % exc)
-        if len(data) > MAX_DOWNLOAD:
-            raise RuntimeError("知识包文件超过 16 MB 上限")
-        return data
+        candidates = [url]
+        host = (parsed.hostname or "").lower()
+        if host in ("github.com", "raw.githubusercontent.com"):
+            candidates.extend([
+                "https://gh-proxy.com/" + url,
+                "https://ghfast.top/" + url,
+            ])
+        last = None
+        primary_timeout = 8 if host in ("github.com", "raw.githubusercontent.com") else timeout
+        for idx, cand in enumerate(candidates):
+            try:
+                return self._fetch_once(cand, timeout=primary_timeout if idx == 0 else 15)
+            except urllib.error.HTTPError as exc:
+                if exc.code == 404:
+                    last = RuntimeError("知识包地址不存在（404），可能还没有发布 Release")
+                else:
+                    last = RuntimeError("下载知识包失败：HTTP %s" % exc.code)
+            except urllib.error.URLError as exc:
+                last = RuntimeError("连接知识包地址失败：%s" % getattr(exc, "reason", exc))
+            except Exception as exc:  # noqa: BLE001
+                last = RuntimeError("下载知识包失败：%s" % exc)
+            # 404 也尝试镜像：可能只是官方线路异常
+        raise last or RuntimeError("下载知识包失败")
 
     def sync(self, manifest_url):
         """下载清单 → 下载知识包 → 校验 → 保存。返回新的 meta。"""

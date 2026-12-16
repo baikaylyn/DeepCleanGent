@@ -68,21 +68,47 @@
       <input id="manifestUrlInput" class="input" placeholder="https://github.com/…/manifest.json">
 
       <h3>本地小模型</h3>
-      <p class="hint">支持 Ollama、llama.cpp llama-server 等本地 OpenAI 兼容接口。模型只在本机运行；接口不可用时仍会显示本地证据与知识包结果。</p>
+      <p class="hint">模型只在本机运行；接口不可用时仍会显示本地证据与知识包结果。</p>
       <label class="check-line"><input type="checkbox" id="modelEnabledInput"> 启用本地模型分析</label>
-      <label>接口地址</label>
-      <input id="modelEndpointInput" class="input" placeholder="http://127.0.0.1:11434/v1/chat/completions">
-      <label>模型名称</label>
-      <input id="modelNameInput" class="input" placeholder="qwen2.5:1.5b">
+      <div class="mode-row">
+        <label class="mode-card">
+          <input type="radio" name="modelMode" id="modelModeBuiltin" value="builtin">
+          <span><strong>内置模型（推荐）</strong><small>App 自带 llama.cpp 运行时，首次使用下载 Qwen2.5-1.5B 模型（约 1.1 GB），无需安装 Ollama。</small></span>
+        </label>
+        <label class="mode-card">
+          <input type="radio" name="modelMode" id="modelModeExternal" value="external">
+          <span><strong>外部本地服务</strong><small>连接 Ollama / llama-server 等 OpenAI 兼容接口。</small></span>
+        </label>
+      </div>
+
+      <div id="builtinBox" class="builtin-box">
+        <div class="builtin-head">
+          <span>内置模型状态</span>
+          <span id="builtinStatusPill" class="badge">读取中</span>
+        </div>
+        <div id="builtinStatus" class="hint">正在读取模型状态…</div>
+        <div class="model-progress"><div id="modelProgressBar" class="model-progress-bar"></div></div>
+        <div class="builtin-actions">
+          <button id="modelPrepareBtn" class="btn primary">下载并启动内置模型</button>
+          <button id="modelStopBtn" class="btn ghost">停止内置模型</button>
+        </div>
+      </div>
+
+      <div id="externalBox">
+        <label>接口地址</label>
+        <input id="modelEndpointInput" class="input" placeholder="http://127.0.0.1:11434/v1/chat/completions">
+        <label>模型名称</label>
+        <input id="modelNameInput" class="input" placeholder="qwen2.5:1.5b">
+        <label>API Key（本地服务通常不需要）</label>
+        <input id="modelKeyInput" class="input" type="password" placeholder="留空表示不修改">
+      </div>
+
       <div class="two-col">
         <div>
           <label>超时（秒）</label>
           <input id="modelTimeoutInput" class="input" type="number" min="5" max="300" value="90">
         </div>
-        <div>
-          <label>API Key（本地服务通常不需要）</label>
-          <input id="modelKeyInput" class="input" type="password" placeholder="留空表示不修改">
-        </div>
+        <div></div>
       </div>
       <div class="modal-actions">
         <button id="openSupportBtn" class="btn ghost">打开数据目录</button>

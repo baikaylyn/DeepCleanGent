@@ -10,6 +10,8 @@
     analysis: {},
     analyzing: {},
     scanning: false,
+    modelStatus: null,
+    modelTimer: null,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -65,15 +67,38 @@
     });
   }
 
+  function runtimeLabel(st) {
+    const rt = st || {};
+    switch (rt.state) {
+      case "running": return { text: "运行中", cls: "ok" };
+      case "downloading_model":
+      case "downloading_runtime":
+      case "starting": {
+        const pct = Math.max(0, Math.min(100, Math.round(Number(rt.progress || 0) * 100)));
+        return { text: (rt.state === "starting" ? "启动中…" : "下载中 " + pct + "%"), cls: "warn" };
+      }
+      case "model_missing": return { text: "未下载", cls: "warn" };
+      case "runtime_missing": return { text: "运行时缺失", cls: "warn" };
+      case "stopped": return { text: "未启动", cls: "warn" };
+      case "error": return { text: "出错", cls: "warn" };
+      default: return { text: "未就绪", cls: "warn" };
+    }
+  }
+
   function renderTop() {
     const d = state.data || {};
     const kb = d.knowledge || {};
     const modelBadge = $("modelBadge");
+    const mode = d.modelMode || "builtin";
     if (!d.modelEnabled) {
       modelBadge.textContent = "模型：已关闭";
       modelBadge.className = "badge";
+    } else if (mode === "builtin") {
+      const lab = runtimeLabel(d.modelRuntime || {});
+      modelBadge.textContent = "内置模型：" + lab.text;
+      modelBadge.className = "badge " + lab.cls;
     } else if (d.modelConfigured) {
-      modelBadge.textContent = "本地模型配置：" + (d.modelName || "已配置");
+      modelBadge.textContent = "外部模型：" + (d.modelName || "已配置");
       modelBadge.className = "badge ok";
     } else {
       modelBadge.textContent = "模型：未配置";
@@ -225,7 +250,7 @@
           '<button class="btn primary" id="analyzeBtn"' + (state.analyzing[it.path] ? ' disabled' : '') + '>' +
             (state.analyzing[it.path] ? "分析中…" : (cache ? "重新让模型分析" : "用本地模型分析")) +
           '</button>' +
-          '<span class="hint">当前模型：' + esc((state.data && state.data.modelName) || "未配置") + '</span>' +
+          '<span class="hint">当前模型：' + esc((state.data && state.data.modelDisplay) || "未配置") + '</span>' +
         '</div>' +
         modelResultHtml(it.path) +
       '</div>';
@@ -291,22 +316,99 @@
     }
   }
 
+  function selectedModelMode() {
+    return $("modelModeExternal").checked ? "external" : "builtin";
+  }
+
+  function applyModelModeUI() {
+    const builtin = selectedModelMode() === "builtin";
+    $("builtinBox").classList.toggle("hidden", !builtin);
+    $("externalBox").classList.toggle("external-box-disabled", builtin);
+    ["modelEndpointInput", "modelNameInput", "modelKeyInput"].forEach((id) => {
+      $(id).disabled = builtin;
+    });
+  }
+
+  function updateBuiltinUI(st) {
+    state.modelStatus = st || {};
+    const rt = state.modelStatus;
+    const lab = runtimeLabel(rt);
+    const pill = $("builtinStatusPill");
+    if (!pill) return;
+    pill.textContent = lab.text;
+    pill.className = "badge " + lab.cls;
+    const busy = ["downloading_model", "downloading_runtime", "starting"].includes(rt.state);
+    const total = Number(rt.total || 0);
+    const bytes = Number(rt.bytes || 0);
+    let detail = rt.message || "";
+    if (rt.state === "downloading_model" && total > 0) {
+      detail = "正在下载模型：" + human(bytes) + " / " + human(total) +
+        "（" + Math.round(bytes * 100 / total) + "%）。下载支持断点续传，完成后会自动启动。";
+    } else if (rt.state === "running") {
+      detail = "内置模型正在本机运行（127.0.0.1 随机端口），可以回到条目里点击「用本地模型分析」。";
+    } else if (rt.state === "model_missing") {
+      detail = "还没有下载模型文件（" + human(total || 1117320736) + "），点击下方按钮会从国内镜像下载 Qwen2.5-1.5B。";
+    } else if (rt.state === "stopped") {
+      detail = "模型已下载到本机，但还没有启动。点击「启动内置模型」即可，无需重新下载。";
+    } else if (rt.state === "error") {
+      detail = "启动失败：" + (rt.error || "未知错误");
+    }
+    $("builtinStatus").textContent = detail || "等待操作";
+    const pct = rt.state === "running" ? 100 :
+      Math.max(0, Math.min(100, Math.round(Number(rt.progress || 0) * 100)));
+    $("modelProgressBar").style.width = pct + "%";
+    const prep = $("modelPrepareBtn");
+    const stop = $("modelStopBtn");
+    prep.disabled = busy;
+    if (busy) {
+      prep.textContent = rt.state === "starting" ? "正在启动…" : "下载/启动中…";
+    } else if (rt.state === "running") {
+      prep.textContent = "模型运行中";
+      prep.disabled = true;
+    } else if (rt.state === "model_missing" || rt.state === "runtime_missing") {
+      prep.textContent = "下载并启动内置模型（约 1.1 GB）";
+    } else {
+      prep.textContent = rt.state === "error" ? "重试启动内置模型" : "启动内置模型";
+    }
+    stop.disabled = rt.state !== "running";
+  }
+
+  async function refreshModelStatus() {
+    const res = await api("/api/model/status");
+    if (res.ok) updateBuiltinUI(res.runtime || {});
+    return res;
+  }
+
+  function startModelStatusPolling() {
+    if (state.modelTimer) clearInterval(state.modelTimer);
+    state.modelTimer = setInterval(() => {
+      if ($("settingsModal").classList.contains("hidden")) return;
+      refreshModelStatus();
+    }, 1000);
+  }
+
   async function openSettings() {
     const res = await api("/api/settings");
     const s = res.settings || {};
     $("manifestUrlInput").value = s.manifestUrl || "";
+    $("modelModeBuiltin").checked = (s.modelMode || "builtin") !== "external";
+    $("modelModeExternal").checked = s.modelMode === "external";
     $("modelEndpointInput").value = s.modelEndpoint || "";
     $("modelNameInput").value = s.modelName || "";
     $("modelTimeoutInput").value = s.modelTimeout || 90;
     $("modelEnabledInput").checked = !!s.modelEnabled;
     $("modelKeyInput").value = "";
     $("modelKeyInput").placeholder = s.hasApiKey ? "已保存 Key（留空不修改）" : "本地服务通常不需要";
+    applyModelModeUI();
     $("settingsModal").classList.remove("hidden");
+    startModelStatusPolling();
+    await refreshModelStatus();
   }
 
   async function saveSettings() {
     const res = await post("/api/settings", {
       manifestUrl: $("manifestUrlInput").value.trim(),
+      modelMode: selectedModelMode(),
       modelEndpoint: $("modelEndpointInput").value.trim(),
       modelName: $("modelNameInput").value.trim(),
       modelEnabled: $("modelEnabledInput").checked,
@@ -315,16 +417,42 @@
     });
     if (res.ok) {
       $("settingsModal").classList.add("hidden");
+      if (state.modelTimer) clearInterval(state.modelTimer);
+      state.modelTimer = null;
       refresh();
     } else {
       alert("保存失败：" + (res.error || "未知错误"));
     }
   }
 
+  async function prepareBuiltinModel() {
+    const btn = $("modelPrepareBtn");
+    btn.disabled = true;
+    const res = await post("/api/model/prepare", {});
+    if (res.runtime) updateBuiltinUI(res.runtime);
+    if (!res.ok) alert("启动失败：" + (res.error || "未知错误"));
+    refresh();
+  }
+
+  async function stopBuiltinModel() {
+    const res = await post("/api/model/stop", {});
+    if (res.runtime) updateBuiltinUI(res.runtime);
+    refresh();
+  }
+
   $("scanBtn").addEventListener("click", startScan);
   $("syncBtn").addEventListener("click", syncKnowledge);
   $("settingsBtn").addEventListener("click", openSettings);
-  $("closeSettings").addEventListener("click", () => $("settingsModal").classList.add("hidden"));
+  $("modelBadge").addEventListener("click", openSettings);
+  $("modelModeBuiltin").addEventListener("change", applyModelModeUI);
+  $("modelModeExternal").addEventListener("change", applyModelModeUI);
+  $("modelPrepareBtn").addEventListener("click", prepareBuiltinModel);
+  $("modelStopBtn").addEventListener("click", stopBuiltinModel);
+  $("closeSettings").addEventListener("click", () => {
+    $("settingsModal").classList.add("hidden");
+    if (state.modelTimer) clearInterval(state.modelTimer);
+    state.modelTimer = null;
+  });
   $("saveSettingsBtn").addEventListener("click", saveSettings);
   $("openSupportBtn").addEventListener("click", () => post("/api/open-support", {}));
   $("searchInput").addEventListener("input", (e) => { state.query = e.target.value; renderList(true); });

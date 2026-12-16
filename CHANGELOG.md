@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.2.0 — 2026-12-17
+
+- 内置本地模型：App 包内自带 llama.cpp（macOS arm64）运行时；设置里一次点击从 ModelScope 镜像下载 Qwen2.5-1.5B-Instruct Q4_K_M（约 1.1 GB，断点续传），自动启动并管理 llama-server（仅 127.0.0.1 随机端口）。
+- 模型已下载后，启动 App 自动加载内置模型；退出 App / 停止按钮会结束 llama-server，启动时清理上次异常退出留下的进程。
+- 设置弹窗新增「内置模型 / 外部本地服务」切换；顶部状态徽标显示未下载、下载百分比、启动中、运行中、未启动、出错等状态，点击可直接打开设置。
+- GitHub 知识包 `baikaylyn/DeepCleanGent-Knowledge` 已创建并发布 v1（9 条）；同步遇到 GitHub 直连超时自动改用镜像回退。
+- 模型调用改为按实际模式选择接口：内置模式使用本机 llama-server，外部模式继续兼容 Ollama。
+
 ## 0.1.0 — 2026-12-16
 
 首个可运行版本：

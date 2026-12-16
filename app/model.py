@@ -44,6 +44,48 @@ def endpoint_url(endpoint):
     return url + "/v1/chat/completions"
 
 
+def resolve_model(settings):
+    """返回当前模式实际使用的接口、模型名与提示信息。"""
+    settings = settings or {}
+    mode = settings.get("modelMode") or "builtin"
+    if mode == "builtin":
+        import runtime
+        st = runtime.status()
+        return {
+            "mode": "builtin",
+            "endpoint": runtime.endpoint(),
+            "model": runtime.default_model_name(),
+            "runtime": st,
+            "label": runtime.MODEL_LABEL,
+        }
+    return {
+        "mode": "external",
+        "endpoint": endpoint_url(settings.get("modelEndpoint")),
+        "model": str(settings.get("modelName") or "").strip(),
+        "runtime": None,
+        "label": str(settings.get("modelName") or "未配置"),
+    }
+
+
+def _builtin_not_ready_message(st):
+    state = (st or {}).get("state")
+    if state == "downloading_model":
+        pct = int(float((st or {}).get("progress") or 0) * 100)
+        return "内置模型正在下载（%d%%），请等待下载完成后重试。" % pct
+    if state == "downloading_runtime":
+        return "正在准备 llama.cpp 运行时，请稍候重试。"
+    if state == "starting":
+        return "内置模型正在启动，请稍候几秒重试。"
+    if state == "runtime_missing":
+        return "缺少 llama.cpp 运行时：请打开右上角「设置」→ 本地小模型，点击「下载并启动内置模型」。"
+    if state == "model_missing":
+        return "内置模型尚未下载：请打开右上角「设置」→ 本地小模型，点击「下载并启动内置模型」。"
+    if state == "error":
+        err = (st or {}).get("error") or "未知错误"
+        return "内置模型启动失败：%s。可打开「设置」查看状态并重试。" % err
+    return "内置本地模型还没启动：请打开右上角「设置」→ 本地小模型，点击「启动内置模型」。"
+
+
 def _redact(text):
     home = os.path.expanduser("~")
     s = str(text or "")
@@ -105,7 +147,7 @@ def _post_json(url, payload, api_key="", timeout=90):
         if isinstance(reason, socket.timeout) or "timed out" in str(reason):
             raise RuntimeError("本地模型响应超时（%s 秒）" % timeout)
         raise RuntimeError(
-            "连接本地模型失败（%s）。请先启动 Ollama 或 llama-server，并在设置里确认接口地址。"
+            "连接本地模型失败（%s）。内置模型请在设置里启动；外部 Ollama/llama-server 请确认已运行且接口地址正确。"
             % reason
         )
     except socket.timeout:
@@ -170,12 +212,20 @@ def _parse_model_json(content):
 
 
 def analyze_item(item, matches, settings):
-    endpoint = endpoint_url(settings.get("modelEndpoint"))
-    if not endpoint:
-        raise RuntimeError("还没有配置本地模型接口地址")
-    model = str(settings.get("modelName") or "").strip()
-    if not model:
-        raise RuntimeError("还没有配置本地模型名称")
+    resolved = resolve_model(settings)
+    if resolved["mode"] == "builtin":
+        st = resolved.get("runtime") or {}
+        if st.get("state") != "running" or not resolved.get("endpoint"):
+            raise RuntimeError(_builtin_not_ready_message(st))
+        endpoint = resolved["endpoint"]
+        model = resolved["model"]
+    else:
+        endpoint = resolved["endpoint"]
+        model = resolved["model"]
+        if not endpoint:
+            raise RuntimeError("还没有配置本地模型接口地址")
+        if not model:
+            raise RuntimeError("还没有配置本地模型名称")
     timeout = settings.get("modelTimeout") or 90
     try:
         timeout = max(5, min(300, int(timeout)))

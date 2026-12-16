@@ -4,30 +4,32 @@
 
 DeepCleanGent 复用 ClearGent 的扫描内核，但目标不同：不只判断「能不能清」，而是尽量说清楚每个大目录 / 隐藏目录 **是什么软件生成的、用来做什么、为什么还留着、删掉会影响什么**。
 
-## 当前版本（0.1.0）
+## 当前版本（0.2.0）
 
 - macOS 原生 WKWebView 外壳（`/Applications/DeepCleanGent.app`），内部启动本地 Python 服务，只监听 `127.0.0.1`。
 - 扫描 ClearGent 的残留 / 缓存 / 大文件位置，并补充主目录顶层隐藏目录（≥30 MB，最多 40 个；跳过 `.Trash` / `.ssh` / `.git` 等）。
 - 内置知识库 `app/data/knowledge.json`（9 条起步），按目录名、bundle id、路径和关键词命中并返回匹配理由。
 - 支持从 GitHub Release 的 `manifest.json` 同步知识包（校验 `sha256`），缓存在 `~/Library/Application Support/DeepCleanGent/knowledge/`。
-- 可选本地模型判断：OpenAI 兼容接口（默认 Ollama `http://127.0.0.1:11434/v1/chat/completions`，模型 `qwen2.5:1.5b`），发送前把本地用户名脱敏成 `~`。
+- 内置本地模型（推荐）：App 自带 llama.cpp 运行时，首次在设置里点一次「下载并启动内置模型」，从国内镜像下载 Qwen2.5-1.5B-Instruct（Q4_K_M，约 1.1 GB，支持断点续传），之后每次启动 App 自动加载；也支持切换为外部 Ollama / llama-server。发送前把本地用户名脱敏成 `~`。
 - 第一版 **只读**：没有删除、移动或自动勾选按钮。
 
 ## 本地模型
 
-当前不内置模型下载器，先准备 Ollama：
+**方式一：内置模型（默认）**
 
-```bash
-brew install ollama
-ollama serve
-ollama pull qwen2.5:1.5b
-```
+打开 DeepCleanGent → 右上角「设置」→「本地小模型」→ 点击「下载并启动内置模型」。下载完成后自动启动 llama-server（只监听 127.0.0.1 随机端口）；以后打开 App 会自动加载已下载的模型，不需要再手动操作。
 
-然后打开 DeepCleanGent → 设置，确认接口地址与模型名。界面右上角显示「本地模型配置」；点击条目里的「用本地模型分析」时才会真正连接。模型没启动或超时不会影响本地证据和知识包结果，只会显示中文错误提示。
+模型保存在 `~/Library/Application Support/DeepCleanGent/models/qwen2.5-1.5b-instruct-q4_k_m.gguf`，运行日志 `~/Library/Logs/DeepCleanGent-llama.log`。停止 App 时会自动结束 llama-server。
+
+**方式二：外部本地服务**
+
+在设置中切到「外部本地服务」，可填 Ollama（`http://127.0.0.1:11434/v1/chat/completions`、`qwen2.5:1.5b`）或任意 OpenAI 兼容接口。
+
+模型没下载/没启动/超时都不会影响本地证据和知识包结果，只会显示中文错误提示。
 
 ## 知识包
 
-默认从 `https://github.com/baikaylyn/DeepCleanGent-Knowledge/releases/latest/download/manifest.json` 同步。manifest 支持两种格式：
+默认从 `https://github.com/baikaylyn/DeepCleanGent-Knowledge/releases/latest/download/manifest.json` 同步（已发布 v1，含 9 条起步条目；GitHub 直连超时会自动走镜像回退）。manifest 支持两种格式：
 
 1. 带 `entries` 的 JSON（直接包含知识条目）；
 2. 指向数据文件的清单：`{ "fileUrl": "https://.../knowledge.json", "sha256": "..." }`。
@@ -40,7 +42,8 @@ ollama pull qwen2.5:1.5b
 |---|---|
 | 设置 | `~/Library/Application Support/DeepCleanGent/settings.json` |
 | 本地知识包 | `~/Library/Application Support/DeepCleanGent/knowledge/` |
-| 运行日志 | `~/Library/Logs/DeepCleanGent.log` |
+| 模型文件 | `~/Library/Application Support/DeepCleanGent/models/`（约 1.1 GB） |
+| 运行日志 | `~/Library/Logs/DeepCleanGent.log`、`DeepCleanGent-llama.log` |
 | 扫描核心 | `app/core.py`、`evidence.py`、`junk.py`、`large.py`（复制自 ClearGent，独立运行，不依赖已安装的 ClearGent） |
 | 深度分析 | `app/deep_engine.py`、`deep_analyze.py`、`knowledge.py`、`model.py` |
 | 本地服务与界面 | `app/server.py`、`app/web/` |
@@ -58,6 +61,6 @@ cd "/Users/wilkins-/开发台/DeepCleanGent"
 ## 边界与下一步
 
 - 只读分析；删除动作留给 ClearGent 或后续版本单独设计。
-- 当前知识包仓库尚未创建/发布，默认 manifest 地址在同步时会提示 404；内置知识包仍可用。
-- 本地模型需要用户自行安装 Ollama；后续可评估应用内下载模型或内置 llama.cpp。
+- 知识包仓库 `baikaylyn/DeepCleanGent-Knowledge` 已创建并发布 v1（9 条）；后续在仓库里改 `knowledge.json` 后运行 `./make-release.sh vN` 并创建 Release 即可更新。
+- 内置运行时使用 llama.cpp 官方 macOS arm64 预编译包（b13375）；Intel Mac 暂不支持内置模式，可切换外部服务。
 - 未接入云端大模型，所有判断尽量留在本机。

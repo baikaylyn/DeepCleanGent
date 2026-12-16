@@ -20,6 +20,7 @@ def analyze(item, kb=None, settings=None):
         item.get("kind") or "",
         item.get("whatItIs") or "",
     )
+    resolved = model_mod.resolve_model(settings)
     result = {
         "ok": True,
         "path": item.get("path") or "",
@@ -28,8 +29,8 @@ def analyze(item, kb=None, settings=None):
         "model": None,
         "modelError": None,
         "modelUsed": False,
-        "modelName": settings.get("modelName") or "",
-        "modelEndpoint": model_mod.endpoint_url(settings.get("modelEndpoint")),
+        "modelName": resolved.get("model") or "",
+        "modelEndpoint": resolved.get("endpoint") or "",
     }
     if not settings.get("modelEnabled"):
         result["modelError"] = "本地模型未启用：可在右上角「设置」中开启。"

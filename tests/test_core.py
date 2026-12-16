@@ -76,6 +76,15 @@ class TestModel(unittest.TestCase):
         self.assertEqual(model.endpoint_url("http://127.0.0.1:8080/v1"),
                          "http://127.0.0.1:8080/v1/chat/completions")
 
+    def test_builtin_mode_requires_running_model(self):
+        # 未启动内置模型时应给出明确中文提示，而不是去连外部接口
+        try:
+            model.analyze_item({"name": "x", "path": "/tmp/x"}, [],
+                               {"modelMode": "builtin", "modelEnabled": True})
+            self.fail("应抛出未启动提示")
+        except RuntimeError as exc:
+            self.assertIn("内置", str(exc))
+
     def test_analyze_with_mock_local_server(self):
         answer = {
             "owner": "测试工具", "purpose": "测试用途", "whyLeft": "测试原因",
@@ -105,6 +114,7 @@ class TestModel(unittest.TestCase):
         th.start()
         try:
             settings = {
+                "modelMode": "external",
                 "modelEndpoint": "http://127.0.0.1:%d" % port,
                 "modelName": "mock-model", "modelEnabled": True, "modelTimeout": 10,
             }

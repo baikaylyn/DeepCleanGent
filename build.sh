@@ -17,6 +17,28 @@ clang -fobjc-arc -O2 -mmacosx-version-min=11.0 \
       -framework Cocoa -framework WebKit \
       "$DIR/src/main.m" -o "$DIR/build/DeepCleanGent"
 
+echo "==> 准备 llama.cpp 运行时"
+LLAMA_DIR="$DIR/vendor/llama"
+if [ ! -x "$LLAMA_DIR/llama-server" ]; then
+    mkdir -p "$DIR/vendor"
+    TMP_LLAMA="$(mktemp -d "${TMPDIR:-/tmp}/dcg-llama.XXXXXX")"
+    ASSET="llama-b13375-bin-macos-arm64.tar.gz"
+    OK=0
+    for URL in \
+        "https://github.com/ggml-org/llama.cpp/releases/download/b13375/$ASSET" \
+        "https://gh-proxy.com/https://github.com/ggml-org/llama.cpp/releases/download/b13375/$ASSET" \
+        "https://ghfast.top/https://github.com/ggml-org/llama.cpp/releases/download/b13375/$ASSET"; do
+        if curl -fL --connect-timeout 10 --max-time 180 "$URL" -o "$TMP_LLAMA/$ASSET"; then OK=1; break; fi
+    done
+    if [ "$OK" != "1" ]; then echo "   无法下载 llama.cpp 运行时，可手动放到 $LLAMA_DIR"; rm -rf "$TMP_LLAMA"; exit 1; fi
+    tar -xzf "$TMP_LLAMA/$ASSET" -C "$TMP_LLAMA"
+    SRC_BIN="$(find "$TMP_LLAMA" -maxdepth 2 -name llama-server -type f | head -1)"
+    if [ -z "$SRC_BIN" ]; then echo "   运行时不完整"; rm -rf "$TMP_LLAMA"; exit 1; fi
+    mkdir -p "$LLAMA_DIR"
+    cp -a "$(dirname "$SRC_BIN")/llama-server" "$(dirname "$SRC_BIN")"/lib*.dylib "$LLAMA_DIR/"
+    rm -rf "$TMP_LLAMA"
+fi
+
 echo "==> 生成图标"
 if command -v python3 >/dev/null 2>&1 && python3 -c "import PIL" >/dev/null 2>&1; then
     python3 "$DIR/tools/make_icon.py" >/dev/null
@@ -34,6 +56,7 @@ if [ -f "$DIR/build/AppIcon.icns" ]; then
     cp "$DIR/build/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 fi
 cp -R "$DIR/app" "$APP/Contents/Resources/app"
+cp -R "$LLAMA_DIR" "$APP/Contents/Resources/llama"
 cp "$DIR/Info.plist" "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 find "$APP" -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
@@ -41,13 +64,21 @@ find "$APP" -name "*.pyc" -delete 2>/dev/null || true
 
 echo "==> 签名"
 SIGN_ID="${DEEPCLEAN_SIGN_ID:-AgentClear Local Signing}"
-if security find-identity -v -p codesigning 2>/dev/null | grep -q "$SIGN_ID"; then
+if ! security find-identity -v -p codesigning 2>/dev/null | grep -q "$SIGN_ID"; then
+    SIGN_ID="-"
+fi
+if [ -d "$APP/Contents/Resources/llama" ]; then
+    while IFS= read -r f; do
+        codesign --force --sign "$SIGN_ID" "$f" >/dev/null 2>&1 || true
+    done < <(find "$APP/Contents/Resources/llama" -type f \( -name "*.dylib" -o -name "llama-server" \))
+fi
+if [ "$SIGN_ID" = "-" ]; then
+    codesign --force --sign - --identifier com.wilkins.deepcleangent "$APP" 2>/dev/null || true
+    echo "   使用 ad-hoc 签名"
+else
     codesign --force --sign "$SIGN_ID" --identifier com.wilkins.deepcleangent "$APP" \
         || codesign --force --sign - "$APP"
     echo "   已用 $SIGN_ID 签名"
-else
-    codesign --force --sign - "$APP" 2>/dev/null || true
-    echo "   使用 ad-hoc 签名"
 fi
 
 echo "==> 安装到 /Applications"

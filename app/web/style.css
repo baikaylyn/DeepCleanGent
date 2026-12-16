@@ -148,3 +148,25 @@ button, input { font: inherit; color: inherit; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 20px; }
 ::-webkit-scrollbar { width: 9px; height: 9px; }
 ::-webkit-scrollbar-thumb { background: #2b344a; border-radius: 9px; border: 2px solid transparent; background-clip: content-box; }
+/* 内置模型设置 */
+#modelBadge { cursor: pointer; -webkit-app-region: no-drag; }
+.mode-row { display: grid; gap: 8px; margin-top: 10px; }
+.modal-body label.mode-card {
+  display: flex; align-items: flex-start; gap: 9px; margin: 0; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel2);
+  color: var(--text); cursor: pointer;
+}
+.modal-body label.mode-card:hover { border-color: #3b4660; }
+.modal-body label.mode-card input { margin-top: 2px; }
+.mode-card strong { display: block; font-size: 12px; }
+.mode-card small { display: block; color: var(--muted); font-size: 11px; line-height: 1.55; margin-top: 2px; }
+.builtin-box {
+  margin-top: 10px; padding: 11px 12px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--panel2);
+}
+.builtin-box.hidden { display: none; }
+.builtin-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; margin-bottom: 5px; }
+.model-progress { height: 5px; border-radius: 999px; background: #1c2333; overflow: hidden; margin: 8px 0 10px; }
+.model-progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent2), var(--accent)); transition: width .3s ease; }
+.builtin-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.external-box-disabled { opacity: .55; }

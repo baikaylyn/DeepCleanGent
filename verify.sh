@@ -15,7 +15,10 @@ if [ -d "$DIR/DeepCleanGent.app" ]; then APP="$DIR/DeepCleanGent.app"; fi
 if [ -z "$APP" ]; then echo "   缺少 DeepCleanGent.app"; exit 1; fi
 diff -rq --exclude='__pycache__' --exclude='*.pyc' "$DIR/app" "$APP/Contents/Resources/app" >/dev/null && echo "   一致" || { echo "   不一致"; exit 1; }
 
-echo "④ 签名校验"
+echo "④ 内置 llama.cpp 运行时"
+test -x "$APP/Contents/Resources/llama/llama-server" && echo "   PASS" || { echo "   缺少 llama-server"; exit 1; }
+
+echo "⑤ 签名校验"
 codesign --verify --deep --strict "$APP" && echo "   PASS"
 
 echo "== 全部通过 =="

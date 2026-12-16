@@ -8,6 +8,7 @@ import copy
 import json
 import mimetypes
 import os
+import signal
 import subprocess
 import sys
 import threading
@@ -22,6 +23,7 @@ import store  # noqa: E402
 import knowledge as knowledge_mod  # noqa: E402
 import deep_engine  # noqa: E402
 import deep_analyze  # noqa: E402
+import runtime  # noqa: E402
 
 WEB_DIR = os.path.join(HERE, "web")
 
@@ -54,10 +56,21 @@ class AppState:
             out = copy.deepcopy(self.state)
         out["knowledge"] = dict(self.kb.meta)
         settings = self.settings
-        out["modelConfigured"] = bool(settings.get("modelEndpoint") and settings.get("modelName"))
+        mode = settings.get("modelMode") or "builtin"
+        out["modelMode"] = mode
         out["modelEnabled"] = bool(settings.get("modelEnabled"))
         out["manifestUrl"] = settings.get("manifestUrl") or ""
+        out["modelConfigured"] = bool(settings.get("modelEndpoint") and settings.get("modelName"))
         out["modelName"] = settings.get("modelName") or ""
+        if mode == "builtin":
+            rt = runtime.status()
+            out["modelRuntime"] = rt
+            out["modelName"] = runtime.MODEL_LABEL
+            out["modelConfigured"] = bool(rt.get("state") == "running")
+            out["modelDisplay"] = runtime.MODEL_LABEL
+        else:
+            out["modelRuntime"] = None
+            out["modelDisplay"] = settings.get("modelName") or "未配置"
         return out
 
     def public_settings(self):
@@ -89,7 +102,7 @@ APP = None
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "DeepCleanGent/0.1"
+    server_version = "DeepCleanGent/0.2"
 
     def log_message(self, fmt, *args):
         # 静默常规访问日志，避免终端刷屏
@@ -160,6 +173,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith("/api/ping"):
             self._send_json({"ok": True, "app": "DeepCleanGent"})
             return
+        if self.path.startswith("/api/model/status"):
+            self._send_json({"ok": True, "runtime": runtime.status()})
+            return
         if self.path.startswith("/api/"):
             self._send_json({"ok": False, "error": "未知接口"}, 404)
             return
@@ -199,8 +215,8 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as exc:  # noqa: BLE001
                     self._send_json({"ok": False, "error": str(exc)})
             elif path == "/api/settings":
-                allowed = ("manifestUrl", "modelEndpoint", "modelName", "modelEnabled",
-                           "modelTimeout")
+                allowed = ("manifestUrl", "modelMode", "modelEndpoint", "modelName",
+                           "modelEnabled", "modelTimeout")
                 old = dict(APP.settings)
                 new = dict(old)
                 for k in allowed:
@@ -210,13 +226,23 @@ class Handler(BaseHTTPRequestHandler):
                     new["modelApiKey"] = str(body.get("modelApiKey"))
                 elif body.get("clearApiKey"):
                     new["modelApiKey"] = ""
+                if new.get("modelMode") not in ("builtin", "external"):
+                    new["modelMode"] = "builtin"
                 new["modelEnabled"] = bool(new.get("modelEnabled"))
                 try:
                     new["modelTimeout"] = max(5, min(300, int(new.get("modelTimeout") or 90)))
                 except (TypeError, ValueError):
                     new["modelTimeout"] = 90
                 APP.settings = store.save_settings(new)
+                if old.get("modelMode") == "builtin" and new.get("modelMode") == "external":
+                    runtime.stop()
                 self._send_json({"ok": True, "settings": APP.public_settings()})
+            elif path == "/api/model/prepare":
+                st = runtime.start_async()
+                self._send_json({"ok": True, "runtime": st})
+            elif path == "/api/model/stop":
+                st = runtime.stop()
+                self._send_json({"ok": True, "runtime": st})
             elif path == "/api/reveal":
                 target = str(body.get("path") or "")
                 if not target or not os.path.exists(target):
@@ -230,7 +256,15 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json({"ok": True})
             elif path == "/api/quit":
                 self._send_json({"ok": True})
-                threading.Timer(0.2, lambda: os._exit(0)).start()
+
+                def _bye():
+                    try:
+                        runtime.stop()
+                    except Exception:  # noqa: BLE001
+                        pass
+                    os._exit(0)
+
+                threading.Timer(0.2, _bye).start()
             else:
                 self._send_json({"ok": False, "error": "未知接口"}, 404)
         except Exception as exc:  # noqa: BLE001
@@ -245,7 +279,33 @@ def main():
     args = parser.parse_args()
 
     store.ensure_support()
+    try:
+        runtime.cleanup_stale()
+    except Exception:  # noqa: BLE001
+        pass
+
+    def _on_term(signum, frame):  # noqa: ARG001
+        try:
+            runtime.stop()
+        except Exception:  # noqa: BLE001
+            pass
+        os._exit(0)
+
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            signal.signal(sig, _on_term)
+        except Exception:  # noqa: BLE001
+            pass
     APP = AppState()
+    # 模型已经下载过时自动启动，让内置模型像本机常驻小助手一样可用；
+    # 首次使用仍需用户在设置里确认下载约 1.1 GB 的模型。
+    try:
+        s0 = APP.settings
+        if (s0.get("modelEnabled") and (s0.get("modelMode") or "builtin") == "builtin"
+                and runtime.model_ready() and runtime.find_llama_server()):
+            runtime.start_async()
+    except Exception:  # noqa: BLE001
+        pass
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     server.daemon_threads = True
     actual = server.server_address[1]
