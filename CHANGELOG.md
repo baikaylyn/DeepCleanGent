@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.3.0 — 2026-12-17
+
+- 内置独立 Python 运行时（python-build-standalone 3.11.18，arm64 与 x86_64 双架构已打包并裁剪），普通用户无需安装 Xcode Command Line Tools 或其他 Python 即可启动本地服务。
+- 原生外壳编译为 Universal（arm64 + x86_64）；Intel Mac 能打开界面，内置模型依赖的 llama.cpp 目前仍只有 arm64，Intel 上会明确提示切换外部本地服务（Ollama / llama-server）。
+- 新增模型档位：默认 Qwen2.5-1.5B-Instruct，可切换 Qwen2.5-0.5B-Instruct 轻量档；下载前检查磁盘剩余空间，支持取消下载并保留已下载部分用于续传。
+- 新增知识包候选机制：模型解释过但知识库未命中的目录会自动记录为候选，设置里可查看数量并「导出候选知识包」JSON（写入 Downloads 并定位文件），审核后合并进 DeepCleanGent-Knowledge 仓库发版。
+- 修复取消下载按钮未正确隐藏的样式问题；新增候选知识单元测试（共 7 项单测）。
+
 ## 0.2.0 — 2026-12-17
 
 - 内置本地模型：App 包内自带 llama.cpp（macOS arm64）运行时；设置里一次点击从 ModelScope 镜像下载 Qwen2.5-1.5B-Instruct Q4_K_M（约 1.1 GB，断点续传），自动启动并管理 llama-server（仅 127.0.0.1 随机端口）。

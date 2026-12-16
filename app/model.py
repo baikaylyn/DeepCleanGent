@@ -56,7 +56,7 @@ def resolve_model(settings):
             "endpoint": runtime.endpoint(),
             "model": runtime.default_model_name(),
             "runtime": st,
-            "label": runtime.MODEL_LABEL,
+            "label": runtime.model_label(),
         }
     return {
         "mode": "external",
@@ -69,6 +69,10 @@ def resolve_model(settings):
 
 def _builtin_not_ready_message(st):
     state = (st or {}).get("state")
+    if state == "cancelling":
+        return "正在取消内置模型下载，请稍候重试。"
+    if state == "runtime_missing" and (st or {}).get("runtimeReady") is False and "Intel" in ((st or {}).get("message") or ""):
+        return "Intel Mac 暂不支持内置模型：请打开右上角「设置」切换为「外部本地服务」（如 Ollama）。"
     if state == "downloading_model":
         pct = int(float((st or {}).get("progress") or 0) * 100)
         return "内置模型正在下载（%d%%），请等待下载完成后重试。" % pct

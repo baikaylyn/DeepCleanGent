@@ -18,6 +18,7 @@ DEFAULT_MANIFEST_URL = (
 DEFAULT_SETTINGS = {
     "manifestUrl": DEFAULT_MANIFEST_URL,
     "modelMode": "builtin",
+    "builtinModel": "1.5b",
     "modelEndpoint": "http://127.0.0.1:11434/v1/chat/completions",
     "modelName": "qwen2.5:1.5b",
     "modelApiKey": "",

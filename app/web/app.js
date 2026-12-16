@@ -77,8 +77,9 @@
         const pct = Math.max(0, Math.min(100, Math.round(Number(rt.progress || 0) * 100)));
         return { text: (rt.state === "starting" ? "启动中…" : "下载中 " + pct + "%"), cls: "warn" };
       }
+      case "cancelling": return { text: "取消中…", cls: "warn" };
       case "model_missing": return { text: "未下载", cls: "warn" };
-      case "runtime_missing": return { text: "运行时缺失", cls: "warn" };
+      case "runtime_missing": return { text: "不支持/缺失", cls: "warn" };
       case "stopped": return { text: "未启动", cls: "warn" };
       case "error": return { text: "出错", cls: "warn" };
       default: return { text: "未就绪", cls: "warn" };
@@ -194,6 +195,9 @@
         (m.basis && m.basis.length ? '<div class="kb-reason" style="margin-top:9px">判断依据：' + esc(m.basis.join("；")) + '</div>' : '') +
         (m.needsMoreEvidence ? '<div class="kb-reason" style="margin-top:6px">模型认为证据还不够，建议保留并人工确认。</div>' : '') +
       '</div>';
+    }
+    if (a.candidateSaved) {
+      html += '<div class="candidate-note">已自动记录为知识候选：可在设置顶部「导出候选知识包」，审核后合并进 GitHub 知识库。</div>';
     }
     if (a.modelError) {
       html += '<div class="error-box">' + esc(a.modelError) + '</div>';
@@ -337,17 +341,22 @@
     if (!pill) return;
     pill.textContent = lab.text;
     pill.className = "badge " + lab.cls;
-    const busy = ["downloading_model", "downloading_runtime", "starting"].includes(rt.state);
+    const busy = ["downloading_model", "downloading_runtime", "starting", "cancelling"].includes(rt.state);
     const total = Number(rt.total || 0);
     const bytes = Number(rt.bytes || 0);
     let detail = rt.message || "";
     if (rt.state === "downloading_model" && total > 0) {
-      detail = "正在下载模型：" + human(bytes) + " / " + human(total) +
-        "（" + Math.round(bytes * 100 / total) + "%）。下载支持断点续传，完成后会自动启动。";
+      detail = "正在下载 " + (rt.modelLabel || "模型") + "：" + human(bytes) + " / " + human(total) +
+        "（" + Math.round(bytes * 100 / total) + "%）。可随时取消，已下载部分会保留，下次点击继续续传。";
+    } else if (rt.state === "cancelling") {
+      detail = "正在取消下载，保留已下载的部分…";
     } else if (rt.state === "running") {
-      detail = "内置模型正在本机运行（127.0.0.1 随机端口），可以回到条目里点击「用本地模型分析」。";
+      detail = "内置模型（" + (rt.modelLabel || "") + "）正在本机运行（127.0.0.1 随机端口），可以回到条目里点击「用本地模型分析」。";
     } else if (rt.state === "model_missing") {
-      detail = "还没有下载模型文件（" + human(total || 1117320736) + "），点击下方按钮会从国内镜像下载 Qwen2.5-1.5B。";
+      detail = "还没有下载 " + (rt.modelLabel || "模型") + "（约 " + human(total || 1117320736) +
+        "），点击下方按钮会从国内镜像下载，支持断点续传。";
+    } else if (rt.state === "runtime_missing") {
+      detail = rt.message || "缺少 llama.cpp 运行时。";
     } else if (rt.state === "stopped") {
       detail = "模型已下载到本机，但还没有启动。点击「启动内置模型」即可，无需重新下载。";
     } else if (rt.state === "error") {
@@ -359,18 +368,23 @@
     $("modelProgressBar").style.width = pct + "%";
     const prep = $("modelPrepareBtn");
     const stop = $("modelStopBtn");
+    const cancel = $("modelCancelBtn");
     prep.disabled = busy;
     if (busy) {
-      prep.textContent = rt.state === "starting" ? "正在启动…" : "下载/启动中…";
+      prep.textContent = rt.state === "starting" ? "正在启动…" : (rt.state === "cancelling" ? "正在取消…" : "下载/启动中…");
     } else if (rt.state === "running") {
       prep.textContent = "模型运行中";
       prep.disabled = true;
     } else if (rt.state === "model_missing" || rt.state === "runtime_missing") {
-      prep.textContent = "下载并启动内置模型（约 1.1 GB）";
+      prep.textContent = "下载并启动内置模型（约 " + human(total || 1117320736) + "）";
     } else {
       prep.textContent = rt.state === "error" ? "重试启动内置模型" : "启动内置模型";
     }
     stop.disabled = rt.state !== "running";
+    if (cancel) {
+      cancel.classList.toggle("hidden", !(rt.state === "downloading_model" || rt.state === "cancelling"));
+      cancel.disabled = rt.state !== "downloading_model";
+    }
   }
 
   async function refreshModelStatus() {
@@ -387,12 +401,32 @@
     }, 1000);
   }
 
+  async function refreshCandidates() {
+    const res = await api("/api/knowledge/candidates");
+    const n = Number(res.count || 0);
+    $("candidateCountHint").textContent = n > 0
+      ? "已自动收集 " + n + " 条模型候选（知识库未命中的目录）"
+      : "暂无候选：对知识库未命中的目录点「用本地模型分析」后会自动收集";
+    $("exportCandidatesBtn").disabled = n <= 0;
+  }
+
+  async function exportCandidates() {
+    const res = await post("/api/knowledge/candidates/export", {});
+    if (res.ok) {
+      alert("已导出 " + (res.count || 0) + " 条候选知识到：\n" + res.path);
+      post("/api/reveal", { path: res.path });
+    } else {
+      alert("导出失败：" + (res.error || "未知错误"));
+    }
+  }
+
   async function openSettings() {
     const res = await api("/api/settings");
     const s = res.settings || {};
     $("manifestUrlInput").value = s.manifestUrl || "";
     $("modelModeBuiltin").checked = (s.modelMode || "builtin") !== "external";
     $("modelModeExternal").checked = s.modelMode === "external";
+    $("builtinModelSelect").value = s.builtinModel || "1.5b";
     $("modelEndpointInput").value = s.modelEndpoint || "";
     $("modelNameInput").value = s.modelName || "";
     $("modelTimeoutInput").value = s.modelTimeout || 90;
@@ -402,13 +436,14 @@
     applyModelModeUI();
     $("settingsModal").classList.remove("hidden");
     startModelStatusPolling();
-    await refreshModelStatus();
+    await Promise.all([refreshModelStatus(), refreshCandidates()]);
   }
 
   async function saveSettings() {
     const res = await post("/api/settings", {
       manifestUrl: $("manifestUrlInput").value.trim(),
       modelMode: selectedModelMode(),
+      builtinModel: $("builtinModelSelect").value,
       modelEndpoint: $("modelEndpointInput").value.trim(),
       modelName: $("modelNameInput").value.trim(),
       modelEnabled: $("modelEnabledInput").checked,
@@ -440,6 +475,12 @@
     refresh();
   }
 
+  async function cancelBuiltinDownload() {
+    const res = await post("/api/model/cancel", {});
+    if (res.runtime) updateBuiltinUI(res.runtime);
+    refresh();
+  }
+
   $("scanBtn").addEventListener("click", startScan);
   $("syncBtn").addEventListener("click", syncKnowledge);
   $("settingsBtn").addEventListener("click", openSettings);
@@ -447,7 +488,9 @@
   $("modelModeBuiltin").addEventListener("change", applyModelModeUI);
   $("modelModeExternal").addEventListener("change", applyModelModeUI);
   $("modelPrepareBtn").addEventListener("click", prepareBuiltinModel);
+  $("exportCandidatesBtn").addEventListener("click", exportCandidates);
   $("modelStopBtn").addEventListener("click", stopBuiltinModel);
+  $("modelCancelBtn").addEventListener("click", cancelBuiltinDownload);
   $("closeSettings").addEventListener("click", () => {
     $("settingsModal").classList.add("hidden");
     if (state.modelTimer) clearInterval(state.modelTimer);

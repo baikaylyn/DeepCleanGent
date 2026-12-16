@@ -151,3 +151,31 @@ class TestHiddenAttribution(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestCandidates(unittest.TestCase):
+    def test_record_dedupe_and_export(self):
+        import candidates
+        tmp = tempfile.mkdtemp()
+        old = candidates.CANDIDATES_PATH
+        try:
+            candidates.CANDIDATES_PATH = os.path.join(tmp, "candidates.json")
+            item = {"name": "SomeAppCache", "path": "/Users/demo/Library/Application Support/SomeAppCache"}
+            result = {
+                "owner": "SomeApp", "purpose": "测试应用的缓存目录",
+                "whyLeft": "应用卸载后残留", "deleteImpact": "可安全删除",
+                "confidence": "high", "basis": ["目录名包含应用名"],
+            }
+            first = candidates.record_candidate(item, result)
+            self.assertEqual(first["owner"], "SomeApp")
+            self.assertEqual(first["source"], "model-candidate")
+            self.assertEqual(first["confidence"], "high")
+            candidates.record_candidate(item, result)
+            self.assertEqual(candidates.count_candidates(), 1)
+            out = candidates.export_pack(dest_dir=tmp)
+            self.assertEqual(out["count"], 1)
+            with open(out["path"], "r", encoding="utf-8") as fh:
+                pack = json.load(fh)
+            self.assertEqual(pack["entries"][0]["dirNames"], ["SomeAppCache"])
+        finally:
+            candidates.CANDIDATES_PATH = old
+            shutil.rmtree(tmp, ignore_errors=True)

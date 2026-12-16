@@ -66,6 +66,10 @@
       <p class="hint">填写 GitHub Release 的 manifest.json 地址，或直接填写知识包 JSON 的 raw 地址。同步后会校验并保存到本机。</p>
       <label>Manifest 地址</label>
       <input id="manifestUrlInput" class="input" placeholder="https://github.com/…/manifest.json">
+      <div class="candidate-row">
+        <span id="candidateCountHint" class="hint">候选知识：读取中…</span>
+        <button id="exportCandidatesBtn" class="btn ghost small">导出候选知识包</button>
+      </div>
 
       <h3>本地小模型</h3>
       <p class="hint">模型只在本机运行；接口不可用时仍会显示本地证据与知识包结果。</p>
@@ -82,7 +86,12 @@
       </div>
 
       <div id="builtinBox" class="builtin-box">
-        <div class="builtin-head">
+        <label>模型档位（保存设置后生效）</label>
+        <select id="builtinModelSelect" class="input">
+          <option value="1.5b">Qwen2.5-1.5B（推荐，约 1.1 GB，解释更完整）</option>
+          <option value="0.5b">Qwen2.5-0.5B（轻量，约 469 MB，下载和响应更快）</option>
+        </select>
+        <div class="builtin-head" style="margin-top:10px">
           <span>内置模型状态</span>
           <span id="builtinStatusPill" class="badge">读取中</span>
         </div>
@@ -90,6 +99,7 @@
         <div class="model-progress"><div id="modelProgressBar" class="model-progress-bar"></div></div>
         <div class="builtin-actions">
           <button id="modelPrepareBtn" class="btn primary">下载并启动内置模型</button>
+          <button id="modelCancelBtn" class="btn ghost">取消下载</button>
           <button id="modelStopBtn" class="btn ghost">停止内置模型</button>
         </div>
       </div>

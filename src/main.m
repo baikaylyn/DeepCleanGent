@@ -99,7 +99,16 @@
     [[NSFileManager defaultManager] removeItemAtPath:self.portFile error:NULL];
 
     NSTask *task = [[NSTask alloc] init];
-    task.launchPath = @"/usr/bin/python3";
+#if defined(__arm64__)
+    NSString *embeddedPython = [resources stringByAppendingPathComponent:@"python-arm64/bin/python3"];
+#else
+    NSString *embeddedPython = [resources stringByAppendingPathComponent:@"python-x64/bin/python3"];
+#endif
+    if ([[NSFileManager defaultManager] isExecutableFileAtPath:embeddedPython]) {
+        task.launchPath = embeddedPython;
+    } else {
+        task.launchPath = @"/usr/bin/python3";
+    }
     task.arguments = @[script, @"--port", @"0", @"--port-file", self.portFile];
     NSString *logPath = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Logs/DeepCleanGent.log"];
     NSFileManager *fm = [NSFileManager defaultManager];
@@ -131,7 +140,7 @@
     }
     if (!self.serverTask || !self.serverTask.isRunning || attempt > 60) {
         [self showError:@"本地服务没有启动"
-                  detail:@"请查看 ~/Library/Logs/DeepCleanGent.log，确认系统 Python 3 可运行。"];
+                  detail:@"请查看 ~/Library/Logs/DeepCleanGent.log。若系统未安装 Python 3，可重新下载完整安装包（应用内已打包独立 Python 运行时）。"];
         return;
     }
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)),

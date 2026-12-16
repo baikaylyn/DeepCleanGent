@@ -7,12 +7,12 @@ DeepCleanGent 复用 ClearGent 的扫描内核，但目标不同：不只判断�
 ## 下载安装
 
 - Release 页面：<https://github.com/baikaylyn/DeepCleanGent/releases/latest>
-- 安装包：`DeepCleanGent-0.2.0.dmg`（macOS，Apple Silicon 内置模型；模型首次使用在 App 内下载）
+- 安装包：`DeepCleanGent-0.3.0.dmg`（macOS 11+，Apple Silicon 内置模型，Intel 可打开但内置模型需切换外部服务；模型首次使用在 App 内下载）
 - 首次打开如遇系统拦阻：右键 App → 打开，或到「系统设置 → 隐私与安全性」允许。
 
-## 当前版本（0.2.0）
+## 当前版本（0.3.0）
 
-- macOS 原生 WKWebView 外壳（`/Applications/DeepCleanGent.app`），内部启动本地 Python 服务，只监听 `127.0.0.1`。
+- macOS 原生 WKWebView 外壳（`/Applications/DeepCleanGent.app`），内部启动 App 自带的独立 Python 运行时运行本地服务（用户无需另装 Python / Command Line Tools），只监听 `127.0.0.1`。
 - 扫描 ClearGent 的残留 / 缓存 / 大文件位置，并补充主目录顶层隐藏目录（≥30 MB，最多 40 个；跳过 `.Trash` / `.ssh` / `.git` 等）。
 - 内置知识库 `app/data/knowledge.json`（9 条起步），按目录名、bundle id、路径和关键词命中并返回匹配理由。
 - 支持从 GitHub Release 的 `manifest.json` 同步知识包（校验 `sha256`），缓存在 `~/Library/Application Support/DeepCleanGent/knowledge/`。
@@ -68,5 +68,7 @@ cd "/Users/wilkins-/开发台/DeepCleanGent"
 
 - 只读分析；删除动作留给 ClearGent 或后续版本单独设计。
 - 知识包仓库 `baikaylyn/DeepCleanGent-Knowledge` 已创建并发布 v1（9 条）；后续在仓库里改 `knowledge.json` 后运行 `./make-release.sh vN` 并创建 Release 即可更新。
-- 内置运行时使用 llama.cpp 官方 macOS arm64 预编译包（b13375）；Intel Mac 暂不支持内置模式，可切换外部服务。
+- 内置运行时使用 llama.cpp 官方 macOS arm64 预编译包（b13375）；App 本身为 Universal（arm64 + x86_64），Intel Mac 可打开界面但内置模型暂不支持，请到设置里切换「外部本地服务」（Ollama / llama-server）。
+- 模型档位：默认 Qwen2.5-1.5B-Instruct（约 1.1 GB），可在设置里切换 Qwen2.5-0.5B-Instruct（约 491 MB）；下载前检查磁盘空间，可随时取消并续传。
+- 知识包候选：内置模型解释过、但知识库未命中的目录会自动记为候选；设置里显示候选数量，点「导出候选知识包」把 JSON 存到 Downloads，审核后合并进 DeepCleanGent-Knowledge 仓库发布新版本。
 - 未接入云端大模型，所有判断尽量留在本机。

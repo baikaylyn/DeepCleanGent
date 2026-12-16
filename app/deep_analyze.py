@@ -6,6 +6,7 @@ import json
 import os
 import sys
 
+import candidates as candidates_mod
 import knowledge as knowledge_mod
 import model as model_mod
 import store
@@ -38,6 +39,12 @@ def analyze(item, kb=None, settings=None):
     try:
         result["model"] = model_mod.analyze_item(item, matches, settings)
         result["modelUsed"] = True
+        if not matches:
+            try:
+                candidates_mod.record_candidate(item, result["model"])
+                result["candidateSaved"] = True
+            except Exception:  # noqa: BLE001
+                result["candidateSaved"] = False
     except Exception as exc:  # noqa: BLE001
         result["modelError"] = str(exc)
     return result

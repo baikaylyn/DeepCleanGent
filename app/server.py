@@ -24,6 +24,7 @@ import knowledge as knowledge_mod  # noqa: E402
 import deep_engine  # noqa: E402
 import deep_analyze  # noqa: E402
 import runtime  # noqa: E402
+import candidates  # noqa: E402
 
 WEB_DIR = os.path.join(HERE, "web")
 
@@ -65,12 +66,18 @@ class AppState:
         if mode == "builtin":
             rt = runtime.status()
             out["modelRuntime"] = rt
-            out["modelName"] = runtime.MODEL_LABEL
+            out["modelName"] = runtime.model_label()
             out["modelConfigured"] = bool(rt.get("state") == "running")
-            out["modelDisplay"] = runtime.MODEL_LABEL
+            out["modelDisplay"] = runtime.model_label()
+            out["builtinModel"] = runtime.current_model_key()
         else:
             out["modelRuntime"] = None
             out["modelDisplay"] = settings.get("modelName") or "未配置"
+            out["builtinModel"] = runtime.current_model_key()
+        try:
+            out["candidateCount"] = candidates.count_candidates()
+        except Exception:  # noqa: BLE001
+            out["candidateCount"] = 0
         return out
 
     def public_settings(self):
@@ -176,6 +183,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith("/api/model/status"):
             self._send_json({"ok": True, "runtime": runtime.status()})
             return
+        if self.path.startswith("/api/knowledge/candidates"):
+            entries = candidates.list_candidates()
+            self._send_json({"ok": True, "count": len(entries), "candidates": entries})
+            return
         if self.path.startswith("/api/"):
             self._send_json({"ok": False, "error": "未知接口"}, 404)
             return
@@ -215,8 +226,8 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as exc:  # noqa: BLE001
                     self._send_json({"ok": False, "error": str(exc)})
             elif path == "/api/settings":
-                allowed = ("manifestUrl", "modelMode", "modelEndpoint", "modelName",
-                           "modelEnabled", "modelTimeout")
+                allowed = ("manifestUrl", "modelMode", "builtinModel", "modelEndpoint",
+                           "modelName", "modelEnabled", "modelTimeout")
                 old = dict(APP.settings)
                 new = dict(old)
                 for k in allowed:
@@ -228,20 +239,33 @@ class Handler(BaseHTTPRequestHandler):
                     new["modelApiKey"] = ""
                 if new.get("modelMode") not in ("builtin", "external"):
                     new["modelMode"] = "builtin"
+                if new.get("builtinModel") not in runtime.MODEL_SPECS:
+                    new["builtinModel"] = runtime.DEFAULT_MODEL_KEY
                 new["modelEnabled"] = bool(new.get("modelEnabled"))
                 try:
                     new["modelTimeout"] = max(5, min(300, int(new.get("modelTimeout") or 90)))
                 except (TypeError, ValueError):
                     new["modelTimeout"] = 90
                 APP.settings = store.save_settings(new)
-                if old.get("modelMode") == "builtin" and new.get("modelMode") == "external":
+                if (old.get("modelMode") == "builtin" and new.get("modelMode") == "external") or (
+                        old.get("builtinModel") != new.get("builtinModel") and new.get("modelMode") == "builtin"):
                     runtime.stop()
                 self._send_json({"ok": True, "settings": APP.public_settings()})
+            elif path == "/api/knowledge/candidates/export":
+                try:
+                    res = candidates.export_pack()
+                    self._send_json({"ok": True, "count": res["count"],
+                                     "path": res["path"], "version": res["version"]})
+                except Exception as exc:  # noqa: BLE001
+                    self._send_json({"ok": False, "error": str(exc)})
             elif path == "/api/model/prepare":
                 st = runtime.start_async()
                 self._send_json({"ok": True, "runtime": st})
             elif path == "/api/model/stop":
                 st = runtime.stop()
+                self._send_json({"ok": True, "runtime": st})
+            elif path == "/api/model/cancel":
+                st = runtime.cancel_download()
                 self._send_json({"ok": True, "runtime": st})
             elif path == "/api/reveal":
                 target = str(body.get("path") or "")

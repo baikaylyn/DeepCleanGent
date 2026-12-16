@@ -1,7 +1,7 @@
-"""内置本地模型运行时：管理 llama.cpp 与 Qwen2.5-1.5B-Instruct GGUF。
+"""内置本地模型运行时：管理 llama.cpp 与 Qwen2.5 GGUF 模型。
 
-- llama.cpp 运行时随 App 打包在 Contents/Resources/llama；源码构建时从 vendor/llama 打包。
-- 模型文件首次使用时下载到 Application Support（约 1.1 GB），支持断点续传。
+- llama.cpp 运行时随 App 打包在 Contents/Resources/llama（Apple Silicon）。
+- 模型文件首次使用时下载到 Application Support（支持 1.5B / 0.5B 两档、断点续传、取消下载）。
 - llama-server 只监听 127.0.0.1 的随机端口，退出 App 时自动停止。
 """
 
@@ -30,39 +30,98 @@ RUNTIME_DIR = os.path.join(SUPPORT, "runtime")
 LOG_PATH = os.path.join(os.path.expanduser("~"), "Library", "Logs", "DeepCleanGent-llama.log")
 PID_PATH = os.path.join(RUNTIME_DIR, "llama-server.pid")
 
-MODEL_FILENAME = "qwen2.5-1.5b-instruct-q4_k_m.gguf"
-MODEL_PATH = os.path.join(MODELS_DIR, MODEL_FILENAME)
-MODEL_SIZE = 1117320736
-MODEL_ALIAS = "qwen2.5-1.5b-instruct"
-MODEL_LABEL = "Qwen2.5-1.5B-Instruct（内置）"
-MODEL_URLS = [
-    "https://modelscope.cn/models/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/master/qwen2.5-1.5b-instruct-q4_k_m.gguf",
-    "https://hf-mirror.com/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
-    "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
-]
+DEFAULT_MODEL_KEY = "1.5b"
+MODEL_SPECS = {
+    "1.5b": {
+        "key": "1.5b",
+        "filename": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+        "size": 1117320736,
+        "alias": "qwen2.5-1.5b-instruct",
+        "label": "Qwen2.5-1.5B-Instruct（内置）",
+        "short": "Qwen2.5-1.5B（推荐）",
+        "urls": [
+            "https://modelscope.cn/models/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/master/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+            "https://hf-mirror.com/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+            "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+        ],
+    },
+    "0.5b": {
+        "key": "0.5b",
+        "filename": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+        "size": 491400032,
+        "alias": "qwen2.5-0.5b-instruct",
+        "label": "Qwen2.5-0.5B-Instruct（内置轻量）",
+        "short": "Qwen2.5-0.5B（轻量）",
+        "urls": [
+            "https://modelscope.cn/models/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/master/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+            "https://hf-mirror.com/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+            "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+        ],
+    },
+}
+
 LLAMA_TAG = "b13375"
 LLAMA_ASSET_ARM64 = "llama-%s-bin-macos-arm64.tar.gz" % LLAMA_TAG
 LLAMA_URLS_ARM64 = [
     "https://github.com/ggml-org/llama.cpp/releases/download/%s/%s" % (LLAMA_TAG, LLAMA_ASSET_ARM64),
     "https://gh-proxy.com/https://github.com/ggml-org/llama.cpp/releases/download/%s/%s" % (LLAMA_TAG, LLAMA_ASSET_ARM64),
+    "https://ghfast.top/https://github.com/ggml-org/llama.cpp/releases/download/%s/%s" % (LLAMA_TAG, LLAMA_ASSET_ARM64),
 ]
+
+
+class DownloadCancelled(Exception):
+    pass
+
 
 _lock = threading.RLock()
 _proc = None
 _port = None
 _worker = None
+_cancel_event = threading.Event()
 _state = {
     "state": "idle",
     "message": "",
     "progress": 0.0,
     "bytes": 0,
-    "total": MODEL_SIZE,
+    "total": 0,
     "error": None,
     "pid": None,
     "port": None,
     "modelReady": False,
     "runtimeReady": False,
 }
+
+
+def _arch():
+    try:
+        return os.uname().machine
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def current_model_key():
+    try:
+        key = store.load_settings().get("builtinModel") or DEFAULT_MODEL_KEY
+    except Exception:  # noqa: BLE001
+        key = DEFAULT_MODEL_KEY
+    return key if key in MODEL_SPECS else DEFAULT_MODEL_KEY
+
+
+def current_spec():
+    return MODEL_SPECS[current_model_key()]
+
+
+def model_label():
+    return current_spec()["label"]
+
+
+def default_model_name():
+    return current_spec()["alias"]
+
+
+def _model_path(spec=None):
+    spec = spec or current_spec()
+    return os.path.join(MODELS_DIR, spec["filename"])
 
 
 def _set_state(**kwargs):
@@ -72,12 +131,19 @@ def _set_state(**kwargs):
 
 def _bundle_llama_candidates():
     parent = os.path.dirname(HERE)  # Contents/Resources（App）或项目根目录（源码）
-    return [
-        os.environ.get("DEEPCLEAN_LLAMA_SERVER", ""),
-        os.path.join(parent, "llama", "llama-server"),
-        os.path.join(parent, "vendor", "llama", "llama-server"),
-        os.path.join(RUNTIME_DIR, "llama", "llama-server"),
-    ]
+    if _arch() in ("x86_64", "i386"):
+        dirs = ["llama-x64", "vendor/llama-x64", "runtime/llama-x64"]
+    else:
+        dirs = ["llama", "vendor/llama", "runtime/llama"]
+    out = [os.environ.get("DEEPCLEAN_LLAMA_SERVER", "")]
+    for rel in dirs:
+        if rel == "runtime/llama":
+            out.append(os.path.join(RUNTIME_DIR, "llama", "llama-server"))
+        elif rel == "runtime/llama-x64":
+            out.append(os.path.join(RUNTIME_DIR, "llama-x64", "llama-server"))
+        else:
+            out.append(os.path.join(parent, rel, "llama-server"))
+    return out
 
 
 def find_llama_server():
@@ -87,9 +153,10 @@ def find_llama_server():
     return ""
 
 
-def _model_looks_valid(path):
+def _model_looks_valid(path, spec=None):
+    spec = spec or current_spec()
     try:
-        if os.path.getsize(path) != MODEL_SIZE:
+        if os.path.getsize(path) != spec["size"]:
             return False
         with open(path, "rb") as fh:
             return fh.read(4) == b"GGUF"
@@ -98,7 +165,7 @@ def _model_looks_valid(path):
 
 
 def model_ready():
-    return _model_looks_valid(MODEL_PATH)
+    return _model_looks_valid(_model_path())
 
 
 def _pid_alive(pid):
@@ -145,15 +212,6 @@ def _remove_pid_file():
         pass
 
 
-def _port_open(port):
-    try:
-        s = socket.create_connection(("127.0.0.1", int(port)), timeout=0.6)
-        s.close()
-        return True
-    except OSError:
-        return False
-
-
 def cleanup_stale():
     """App 上次异常退出后可能留下 llama-server，启动时清掉自己的旧进程。"""
     pid, _port = _read_pid_file()
@@ -189,20 +247,32 @@ def _health_ok(port):
         return False
 
 
+def _part_size(spec):
+    try:
+        return os.path.getsize(_model_path(spec) + ".part")
+    except OSError:
+        return 0
+
+
 def status():
     global _proc, _port
+    spec = current_spec()
     with _lock:
         out = dict(_state)
-    # 如果工作线程在下载/启动中，直接返回进度
+    out["modelKey"] = spec["key"]
+    out["modelLabel"] = spec["label"]
+    out["total"] = spec["size"]
     with _lock:
-        busy = _state.get("state") in ("downloading_runtime", "downloading_model", "starting")
+        busy = _state.get("state") in (
+            "downloading_runtime", "downloading_model", "starting", "cancelling")
     if busy:
         out["runtimeReady"] = bool(find_llama_server())
         out["modelReady"] = model_ready()
+        if _state.get("state") == "cancelling":
+            out["message"] = "正在取消下载…"
         return out
     alive = _proc is not None and _proc.poll() is None
     if not alive:
-        # 可能由本模块以外启动（例如刚重启服务）？检查 pid 文件
         pid, port = _read_pid_file()
         alive = bool(pid and _pid_alive(pid) and _pid_is_llama(pid))
         if alive:
@@ -224,28 +294,25 @@ def status():
         return out
     if not runtime_ready:
         out.update(state="runtime_missing", runtimeReady=False, modelReady=m_ready,
-                   message="缺少 llama.cpp 运行时，点击开始后会自动下载")
-        out["error"] = None
+                   error=None, message=(
+                       "Intel Mac 暂不支持内置模型，请切换到「外部本地服务」"
+                       if _arch() in ("x86_64", "i386") else "缺少 llama.cpp 运行时，点击开始后会自动下载"))
         return out
     if not m_ready:
-        part = MODEL_PATH + ".part"
-        got = 0
-        try:
-            got = os.path.getsize(part)
-        except OSError:
-            pass
+        got = _part_size(spec)
         out.update(state="model_missing", runtimeReady=True, modelReady=False,
-                   progress=(got / float(MODEL_SIZE)) if got else 0.0,
-                   bytes=got, total=MODEL_SIZE, error=None,
-                   message=("模型已下载 %.0f%%，点击继续下载" % (got * 100.0 / MODEL_SIZE))
-                   if got > 0 else "模型尚未下载（约 1.1 GB）")
+                   progress=(got / float(spec["size"])) if got else 0.0,
+                   bytes=got, total=spec["size"], error=None,
+                   message=("模型已下载 %.0f%%，点击继续下载" % (got * 100.0 / spec["size"]))
+                   if got > 0 else "模型尚未下载（约 %.1f GB）" % (spec["size"] / 1073741824.0))
         return out
     out.update(state="stopped", runtimeReady=True, modelReady=True, error=None,
-               message="模型已下载，尚未启动", progress=0.0, port=None, pid=None)
+               message="模型已下载，尚未启动", progress=0.0, port=None, pid=None,
+               bytes=0)
     return out
 
 
-def _download(url, dest, expected_size=0, progress_cb=None, timeout=60):
+def _download(url, dest, expected_size=0, progress_cb=None, timeout=60, cancel_event=None):
     """下载到 dest；存在 .part 时尝试 Range 续传。返回最终大小。"""
     part = dest + ".part"
     os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -257,7 +324,7 @@ def _download(url, dest, expected_size=0, progress_cb=None, timeout=60):
     if expected_size and existing >= expected_size:
         os.replace(part, dest)
         return existing
-    headers = {"User-Agent": "DeepCleanGent/0.2"}
+    headers = {"User-Agent": "DeepCleanGent/0.3"}
     if existing > 0:
         headers["Range"] = "bytes=%d-" % existing
     req = urllib.request.Request(url, headers=headers)
@@ -285,6 +352,8 @@ def _download(url, dest, expected_size=0, progress_cb=None, timeout=60):
     try:
         with resp, open(part, mode) as fh:
             while True:
+                if cancel_event is not None and cancel_event.is_set():
+                    raise DownloadCancelled()
                 chunk = resp.read(1024 * 1024)
                 if not chunk:
                     break
@@ -294,6 +363,8 @@ def _download(url, dest, expected_size=0, progress_cb=None, timeout=60):
                 if progress_cb and (now - last >= 0.3 or (total and got >= total)):
                     progress_cb(got, total or expected_size)
                     last = now
+    except DownloadCancelled:
+        raise
     except Exception as exc:  # noqa: BLE001
         raise RuntimeError("下载中断：%s（已下载 %.0f MB，可重试续传）"
                            % (exc, got / 1048576.0))
@@ -308,8 +379,9 @@ def _download(url, dest, expected_size=0, progress_cb=None, timeout=60):
 def _download_runtime():
     if find_llama_server():
         return find_llama_server()
-    if os.uname().machine != "arm64":
-        raise RuntimeError("当前内置运行时只提供 Apple Silicon（arm64）版本")
+    if _arch() != "arm64":
+        raise RuntimeError("Intel Mac 暂不支持内置模型（未提供 x64 运行时）。"
+                           "请在设置里切换为「外部本地服务」（如 Ollama）。")
     dest_dir = os.path.join(RUNTIME_DIR, "llama")
     last_err = None
     for url in LLAMA_URLS_ARM64:
@@ -320,7 +392,7 @@ def _download_runtime():
             os.makedirs(RUNTIME_DIR, exist_ok=True)
             fd, tmp = tempfile.mkstemp(suffix=".tar.gz", dir=RUNTIME_DIR)
             os.close(fd)
-            _download(url, tmp, timeout=30)
+            _download(url, tmp, timeout=30, cancel_event=_cancel_event)
             tmpdir = tempfile.mkdtemp(prefix="llama-extract-", dir=RUNTIME_DIR)
             try:
                 with tarfile.open(tmp, "r:gz") as tf:
@@ -329,7 +401,6 @@ def _download_runtime():
                         if member.isdir():
                             continue
                         if base == "llama-server" or (base.startswith("lib") and ".dylib" in base):
-                            # 只保留安全文件名，防止路径穿越
                             target = os.path.join(tmpdir, base)
                             if member.issym():
                                 os.symlink(member.linkname, target)
@@ -353,6 +424,8 @@ def _download_runtime():
                 os.chmod(server, 0o755)
                 return server
             raise RuntimeError("运行时压缩包里没有 llama-server")
+        except DownloadCancelled:
+            raise
         except Exception as exc:  # noqa: BLE001
             last_err = exc
             if tmp:
@@ -364,7 +437,7 @@ def _download_runtime():
     raise RuntimeError("下载 llama.cpp 运行时失败：%s" % last_err)
 
 
-def _start_server(server):
+def _start_server(server, spec):
     global _proc, _port
     os.makedirs(os.path.dirname(LOG_PATH), exist_ok=True)
     try:
@@ -375,13 +448,13 @@ def _start_server(server):
     threads = max(2, min(4, os.cpu_count() or 2))
     cmd = [
         server,
-        "-m", MODEL_PATH,
+        "-m", _model_path(spec),
         "--host", "127.0.0.1",
         "--port", str(port),
         "-c", "4096",
         "-t", str(threads),
         "-np", "1",
-        "--alias", MODEL_ALIAS,
+        "--alias", spec["alias"],
         "--no-webui",
     ]
     log = open(LOG_PATH, "ab")
@@ -421,45 +494,78 @@ def _start_server(server):
     raise RuntimeError("本地模型启动超时（90 秒），请查看日志：" + LOG_PATH)
 
 
+def _dispatch():
+    global _worker
+    _worker = threading.Thread(target=_prepare_and_start, daemon=True)
+    _worker.start()
+
+
 def _prepare_and_start():
+    spec = current_spec()
     try:
+        if _arch() != "arm64" and not find_llama_server():
+            raise RuntimeError("Intel Mac 暂不支持内置模型（未提供 x64 运行时）。"
+                               "请在设置里切换为「外部本地服务」（如 Ollama）。")
         server = find_llama_server()
         if not server:
             server = _download_runtime()
         if not model_ready():
+            path = _model_path(spec)
+            part = path + ".part"
+            existing = 0
+            try:
+                existing = os.path.getsize(part)
+            except OSError:
+                existing = 0
+            free = shutil.disk_usage(SUPPORT).free
+            need = max(0, spec["size"] - existing) + 200 * 1024 * 1024
+            if free < need:
+                raise RuntimeError(
+                    "磁盘空间不足：下载%s还需要约 %.1f GB，当前磁盘可用 %.1f GB。请清理空间后重试。"
+                    % (spec["short"], need / 1073741824.0, free / 1073741824.0))
             last_err = None
-            for url in MODEL_URLS:
+            for url in spec["urls"]:
                 try:
                     _set_state(state="downloading_model", error=None,
-                               message="正在下载模型…", progress=0.0, bytes=0,
-                               total=MODEL_SIZE)
+                               message="正在下载模型…", progress=0.0, bytes=existing,
+                               total=spec["size"], modelKey=spec["key"], modelLabel=spec["label"])
+                    if _cancel_event.is_set():
+                        raise DownloadCancelled()
 
                     def cb(got, total):
-                        total = total or MODEL_SIZE
+                        total = total or spec["size"]
                         pct = min(1.0, got / float(total)) if total else 0.0
                         _set_state(bytes=got, total=total, progress=pct,
                                    message="正在下载模型 %.0f MB / %.0f MB（%d%%）"
                                    % (got / 1048576.0, total / 1048576.0, int(pct * 100)))
 
-                    _download(url, MODEL_PATH, expected_size=MODEL_SIZE, progress_cb=cb)
-                    if not _model_looks_valid(MODEL_PATH):
+                    _download(url, path, expected_size=spec["size"], progress_cb=cb,
+                              cancel_event=_cancel_event)
+                    if not _model_looks_valid(path, spec):
                         raise RuntimeError("模型文件校验失败（不是有效 GGUF）")
                     last_err = None
                     break
+                except DownloadCancelled:
+                    raise
                 except Exception as exc:  # noqa: BLE001
                     last_err = exc
-                    # 如果文件已完整但校验失败，删掉重下
                     try:
-                        if os.path.exists(MODEL_PATH) and not _model_looks_valid(MODEL_PATH):
-                            os.remove(MODEL_PATH)
+                        if os.path.exists(path) and not _model_looks_valid(path, spec):
+                            os.remove(path)
                     except OSError:
                         pass
                     continue
             if last_err is not None:
                 raise RuntimeError("下载本地模型失败：%s" % last_err)
         _set_state(state="starting", message="正在启动内置模型…", progress=0.95, error=None)
-        _start_server(server)
+        _start_server(server, spec)
         _set_state(state="running", message="内置模型运行中", progress=1.0, error=None)
+    except DownloadCancelled:
+        got = _part_size(spec)
+        with _lock:
+            _state.update(state="model_missing", error=None, bytes=got, total=spec["size"],
+                          progress=(got / float(spec["size"])) if got else 0.0,
+                          message="已取消下载，已下载部分保留可续传")
     except Exception as exc:  # noqa: BLE001
         with _lock:
             _state.update(state="error", error=str(exc), message="内置模型启动失败")
@@ -477,9 +583,17 @@ def start_async():
     with _lock:
         if _worker is not None and _worker.is_alive():
             return dict(_state)
+        _cancel_event.clear()
         _state.update(state="starting", error=None, message="准备内置模型…")
-        _worker = threading.Thread(target=_prepare_and_start, daemon=True)
-        _worker.start()
+        _dispatch()
+    return status()
+
+
+def cancel_download():
+    with _lock:
+        if _worker is not None and _worker.is_alive() and _state.get("state") == "downloading_model":
+            _cancel_event.set()
+            _state.update(state="cancelling", message="正在取消下载…")
     return status()
 
 
@@ -519,10 +633,6 @@ def endpoint():
     if st.get("state") != "running" or not st.get("port"):
         return ""
     return "http://127.0.0.1:%d/v1/chat/completions" % int(st["port"])
-
-
-def default_model_name():
-    return MODEL_ALIAS
 
 
 atexit.register(stop)

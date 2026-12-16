@@ -170,3 +170,11 @@ button, input { font: inherit; color: inherit; }
 .model-progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent2), var(--accent)); transition: width .3s ease; }
 .builtin-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .external-box-disabled { opacity: .55; }
+
+.candidate-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 9px; }
+.candidate-row .hint { flex: 1; min-width: 0; }
+.candidate-note { color: var(--good); font-size: 11px; margin-top: 6px; }
+
+select.input { width: 100%; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 9px; color: var(--text); }
+
+.btn.hidden { display: none; }

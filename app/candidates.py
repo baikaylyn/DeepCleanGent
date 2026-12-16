@@ -1,0 +1,144 @@
+"""模型解释过的未命中目录 → 知识包候选草稿。
+
+日常扫描中，如果某个目录没有被知识库命中、但内置模型给出了解释，
+就自动收集成一条候选知识；用户在设置里导出 JSON，审核后合并进
+DeepCleanGent-Knowledge 仓库再发版。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+
+import store
+
+CANDIDATES_PATH = os.path.join(store.SUPPORT, "candidates.json")
+MAX_CANDIDATES = 500
+
+
+def _read(path):
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _write(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+
+
+def _slug(name):
+    s = re.sub(r"[^a-z0-9]+", "-", str(name or "").lower()).strip("-")
+    return s or "unknown"
+
+
+def _entry_from_item(item, model_result):
+    name = str(item.get("name") or os.path.basename(str(item.get("path") or "")) or "").strip()
+    path = str(item.get("path") or "")
+    model = model_result if isinstance(model_result, dict) else {}
+    owner = str(model.get("owner") or item.get("relatedApp") or name).strip()
+    confidence = str(model.get("confidence") or "medium").lower()
+    if confidence not in ("high", "medium", "low"):
+        confidence = "medium"
+    dir_names = []
+    if name:
+        dir_names.append(name)
+    path_contains = []
+    low = path.replace(os.sep, "/").lower()
+    if "/library/application support/" in low:
+        tail = path.replace(os.sep, "/").split("/Library/Application Support/", 1)[-1].strip("/")
+        if tail:
+            path_contains.append(tail.lower())
+    keywords = []
+    if owner and owner != "无法确定":
+        keywords.append(owner)
+    evidence = []
+    if isinstance(model.get("basis"), list):
+        evidence = [str(x) for x in model["basis"][:5]]
+    return {
+        "id": "candidate-" + _slug(name),
+        "title": "%s（%s）" % (name or "未命名目录", owner) if owner else (name or "未命名目录"),
+        "dirNames": dir_names,
+        "bundleIds": [],
+        "pathContains": path_contains,
+        "keywords": keywords,
+        "owner": owner or "无法确定",
+        "purpose": str(model.get("purpose") or item.get("whatItIs") or "").strip(),
+        "whyLeft": str(model.get("whyLeft") or item.get("whyLeft") or "").strip(),
+        "deleteImpact": str(model.get("deleteImpact") or "").strip(),
+        "confidence": confidence,
+        "source": "model-candidate",
+        "updatedAt": time.strftime("%Y-%m-%d"),
+        "evidence": evidence,
+        "needsMoreEvidence": bool(model.get("needsMoreEvidence")),
+        "candidatePath": path,
+    }
+
+
+def record_candidate(item, model_result):
+    """记录/更新一条候选；返回候选条目。"""
+    path = CANDIDATES_PATH
+    doc = _read(path)
+    entries = doc.get("entries") if isinstance(doc.get("entries"), list) else []
+    entry = _entry_from_item(item, model_result)
+    key = entry.get("id") or entry.get("title")
+    replaced = False
+    for i, old in enumerate(entries):
+        if not isinstance(old, dict):
+            continue
+        if (old.get("id") or old.get("title")) == key:
+            entries[i] = entry
+            replaced = True
+            break
+    if not replaced:
+        entries.append(entry)
+    if len(entries) > MAX_CANDIDATES:
+        entries = entries[-MAX_CANDIDATES:]
+    doc = {
+        "version": 1,
+        "updatedAt": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "entries": entries,
+    }
+    try:
+        _write(path, doc)
+    except OSError:
+        pass
+    return entry
+
+
+def list_candidates():
+    doc = _read(CANDIDATES_PATH)
+    entries = doc.get("entries") if isinstance(doc.get("entries"), list) else []
+    return [e for e in entries if isinstance(e, dict)]
+
+
+def count_candidates():
+    return len(list_candidates())
+
+
+def export_pack(dest_dir=None):
+    entries = list_candidates()
+    if not entries:
+        raise RuntimeError("还没有候选知识：先对知识库未命中的目录点击「用本地模型分析」。")
+    dest_dir = dest_dir or os.path.expanduser("~/Downloads")
+    if not os.path.isdir(dest_dir):
+        dest_dir = store.ensure_support()
+    os.makedirs(dest_dir, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    path = os.path.join(dest_dir, "DeepCleanGent-knowledge-candidates-%s.json" % stamp)
+    pack = {
+        "version": "candidates-" + time.strftime("%Y.%m.%d"),
+        "updatedAt": time.strftime("%Y-%m-%d"),
+        "note": "DeepCleanGent 候选知识包：请人工审核后合并进 DeepCleanGent-Knowledge/knowledge.json 再发布 Release。",
+        "entries": entries,
+    }
+    _write(path, pack)
+    return {"path": path, "count": len(entries), "version": pack["version"]}
