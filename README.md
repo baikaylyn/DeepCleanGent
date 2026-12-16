@@ -4,6 +4,12 @@
 
 DeepCleanGent 复用 ClearGent 的扫描内核，但目标不同：不只判断「能不能清」，而是尽量说清楚每个大目录 / 隐藏目录 **是什么软件生成的、用来做什么、为什么还留着、删掉会影响什么**。
 
+## 下载安装
+
+- Release 页面：<https://github.com/baikaylyn/DeepCleanGent/releases/latest>
+- 安装包：`DeepCleanGent-0.2.0.dmg`（macOS，Apple Silicon 内置模型；模型首次使用在 App 内下载）
+- 首次打开如遇系统拦阻：右键 App → 打开，或到「系统设置 → 隐私与安全性」允许。
+
 ## 当前版本（0.2.0）
 
 - macOS 原生 WKWebView 外壳（`/Applications/DeepCleanGent.app`），内部启动本地 Python 服务，只监听 `127.0.0.1`。
