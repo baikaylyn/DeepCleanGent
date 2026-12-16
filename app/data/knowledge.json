@@ -1,0 +1,118 @@
+{
+  "version": "bundled-2026.12.16",
+  "updatedAt": "2026-12-16",
+  "entries": [
+    {
+      "id": "dot-local",
+      "title": "用户级工具安装目录（~/.local）",
+      "dirNames": [".local"],
+      "keywords": ["pip --user", "用户级安装"],
+      "owner": "多个开发/命令行工具共用",
+      "purpose": "Linux 风格的用户级软件目录，macOS 上常被 pip install --user、手动安装的命令行工具、模拟器和构建工具链共用；需看内部子目录才能确定每一块是谁的。",
+      "deleteImpact": "不要直接删除整个 ~/.local，否则依赖这些 Python 库和命令行工具的脚本会失效；可优先清理 tmp 里的安装残留和不再使用的工具链目录。",
+      "confidence": "high",
+      "source": "bundled",
+      "updatedAt": "2026-12-16"
+    },
+    {
+      "id": "gradle-caches",
+      "title": "Gradle 依赖缓存",
+      "dirNames": [".gradle"],
+      "pathContains": [".gradle/caches"],
+      "keywords": ["gradle", "android gradle"],
+      "owner": "Gradle",
+      "purpose": "Gradle 构建 Java / Android 项目时下载的依赖库、插件和编译缓存，不是项目源码。",
+      "deleteImpact": "可以删，下次构建会重新联网下载依赖，首次构建会明显变慢；不影响项目源码。",
+      "confidence": "high",
+      "source": "bundled",
+      "updatedAt": "2026-12-16"
+    },
+    {
+      "id": "npm-cacache",
+      "title": "npm 下载缓存",
+      "dirNames": ["_cacache"],
+      "pathContains": [".npm/_cacache"],
+      "keywords": ["npm", "node_modules"],
+      "owner": "npm",
+      "purpose": "npm 安装依赖时下载的包缓存，只是加速重复安装，不是项目文件。",
+      "deleteImpact": "可以删，下次 npm install 会重新下载依赖；不影响已安装的 node_modules 和项目源码。",
+      "confidence": "high",
+      "source": "bundled",
+      "updatedAt": "2026-12-16"
+    },
+    {
+      "id": "huggingface-cache",
+      "title": "HuggingFace 模型缓存",
+      "dirNames": ["huggingface"],
+      "pathContains": [".cache/huggingface"],
+      "keywords": ["huggingface", "transformers", "model"],
+      "owner": "HuggingFace 相关 Python 库",
+      "purpose": "Python 机器学习库下载的预训练模型权重缓存，通常体积较大。",
+      "deleteImpact": "可以删，但下次使用相关模型时会重新下载权重；常用模型建议保留。",
+      "confidence": "high",
+      "source": "bundled",
+      "updatedAt": "2026-12-16"
+    },
+    {
+      "id": "cargo-registry",
+      "title": "Rust Cargo 包缓存",
+      "dirNames": [".cargo"],
+      "pathContains": [".cargo/registry"],
+      "keywords": ["cargo", "rustc", "crates.io"],
+      "owner": "Rust / Cargo",
+      "purpose": "Cargo 构建 Rust 项目时下载的 crate 包和索引缓存。",
+      "deleteImpact": "可以删，下次 cargo build 会重新下载依赖；不影响源码。",
+      "confidence": "high",
+      "source": "bundled",
+      "updatedAt": "2026-12-16"
+    },
+    {
+      "id": "rustup",
+      "title": "Rust 工具链",
+      "dirNames": [".rustup"],
+      "keywords": ["rustup", "rust-std", "toolchain"],
+      "owner": "rustup",
+      "purpose": "Rust 工具链管理器安装的编译器、标准库和文档。",
+      "deleteImpact": "删掉后无法直接运行 cargo/rustc，需要重新用 rustup 安装；不再写 Rust 时可删。",
+      "confidence": "high",
+      "source": "bundled",
+      "updatedAt": "2026-12-16"
+    },
+    {
+      "id": "nvm",
+      "title": "Node 版本管理器（nvm）",
+      "dirNames": [".nvm"],
+      "keywords": ["nvm", "node", "npm"],
+      "owner": "nvm",
+      "purpose": "nvm 安装的多个 Node.js 版本及对应的全局 npm 包。",
+      "deleteImpact": "删除后对应 Node 版本和全局包会消失，需要重新安装；项目依赖不要直接删。",
+      "confidence": "high",
+      "source": "bundled",
+      "updatedAt": "2026-12-16"
+    },
+    {
+      "id": "docker-data",
+      "title": "Docker 本地数据",
+      "dirNames": [".docker"],
+      "keywords": ["docker", "containers", "images"],
+      "owner": "Docker",
+      "purpose": "Docker 客户端配置、镜像层和容器数据，可能包含正在使用的数据库卷。",
+      "deleteImpact": "删除可能丢失镜像、容器和数据库卷，不建议直接删除整个目录；用 Docker 自己的清理命令。",
+      "confidence": "high",
+      "source": "bundled",
+      "updatedAt": "2026-12-16"
+    },
+    {
+      "id": "workbuddy",
+      "title": "WorkBuddy 本机数据",
+      "dirNames": [".workbuddy", ".workbuddy-ai"],
+      "keywords": ["workbuddy", "workspace", "traces"],
+      "owner": "WorkBuddy",
+      "purpose": "WorkBuddy / WorkBuddy AI 的工作区、任务记录、插件、工具链和日志。",
+      "deleteImpact": "不要整目录删除，workspace/projects 里是任务成果；只适合清 logs、traces、cache 等可再生部分。",
+      "confidence": "high",
+      "source": "bundled",
+      "updatedAt": "2026-12-16"
+    }
+  ]
+}

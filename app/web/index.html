@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeepCleanGent</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">D</div>
+      <div>
+        <div class="title">DeepCleanGent</div>
+        <div class="subtitle">本地模型 + 知识包 · 深度解释每个目录</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="modelBadge" class="badge">模型：检测中</span>
+      <span id="kbBadge" class="badge">知识包：读取中</span>
+      <button id="syncBtn" class="btn ghost">同步知识包</button>
+      <button id="scanBtn" class="btn primary">重新扫描</button>
+      <button id="settingsBtn" class="btn ghost">设置</button>
+    </div>
+  </header>
+
+  <section class="statusbar">
+    <div id="statusText" class="status-text">准备就绪</div>
+    <div class="progress"><div id="progressBar" class="progress-bar"></div></div>
+    <div id="statsText" class="stats"></div>
+  </section>
+
+  <main class="main">
+    <aside class="sidebar">
+      <div class="filter-row">
+        <input id="searchInput" class="input" placeholder="搜索名称、路径或类型…">
+      </div>
+      <div class="tabs">
+        <button class="tab active" data-filter="all">全部</button>
+        <button class="tab" data-filter="deep">需深度分析</button>
+        <button class="tab" data-filter="hidden">隐藏目录</button>
+      </div>
+      <div id="itemList" class="item-list">
+        <div class="empty">点击右上角「重新扫描」开始。</div>
+      </div>
+    </aside>
+
+    <section id="detail" class="detail">
+      <div class="empty-detail">
+        <div class="empty-icon">⌕</div>
+        <div>选择左侧条目查看本地证据、知识包匹配和本地模型判断</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="settingsModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>设置</h2>
+      <button id="closeSettings" class="icon-btn">×</button>
+    </div>
+    <div class="modal-body">
+      <h3>GitHub 知识包</h3>
+      <p class="hint">填写 GitHub Release 的 manifest.json 地址，或直接填写知识包 JSON 的 raw 地址。同步后会校验并保存到本机。</p>
+      <label>Manifest 地址</label>
+      <input id="manifestUrlInput" class="input" placeholder="https://github.com/…/manifest.json">
+
+      <h3>本地小模型</h3>
+      <p class="hint">支持 Ollama、llama.cpp llama-server 等本地 OpenAI 兼容接口。模型只在本机运行；接口不可用时仍会显示本地证据与知识包结果。</p>
+      <label class="check-line"><input type="checkbox" id="modelEnabledInput"> 启用本地模型分析</label>
+      <label>接口地址</label>
+      <input id="modelEndpointInput" class="input" placeholder="http://127.0.0.1:11434/v1/chat/completions">
+      <label>模型名称</label>
+      <input id="modelNameInput" class="input" placeholder="qwen2.5:1.5b">
+      <div class="two-col">
+        <div>
+          <label>超时（秒）</label>
+          <input id="modelTimeoutInput" class="input" type="number" min="5" max="300" value="90">
+        </div>
+        <div>
+          <label>API Key（本地服务通常不需要）</label>
+          <input id="modelKeyInput" class="input" type="password" placeholder="留空表示不修改">
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="openSupportBtn" class="btn ghost">打开数据目录</button>
+        <button id="saveSettingsBtn" class="btn primary">保存设置</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>
