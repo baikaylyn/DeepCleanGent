@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.6.2 — 2026-12-17
+
+- 未知 bundle id 目录自动归因：目录名是 `com.apple.xxx`、`com.tencent.xxx`、`com.netease.xxx` 等反向域名格式时，不再只显示“无法确定”；自动说明厂商（Apple/macOS 系统组件、腾讯、网易、Google、Microsoft、字节跳动、米哈游等）与末段应用/组件名；`com.xxx.霍格沃茨之遗` 这类游戏目录会写明“bundle id 为 … 的应用或游戏「霍格沃茨之遗」的数据/缓存目录”，并注明前缀是开发者标识。
+- 知识包归属接入详情卡片：知识包命中的目录（如 `Caches/com.apple.helpd`、`wocloud`）会直接把知识包归属写入 `attributionHint`，在「归属判断（本地证据 / 知识包）」卡片和列表副标题直接显示；知识包高置信度归属可覆盖较弱的反向域名推断，但不会覆盖本机已安装应用 / 配置 / 配置路径的更强归属。
+- 模型判断使用知识包/归属里的专用说明：`model._apply_attribution` 优先采用归属候选自带的 `whyLeft` / `deleteImpact`，保留知识包中“可删/会重新生成/不要删”的具体删除影响，不再统一改成泛泛提示。
+- 本机已安装应用扫描补充 `/System/Applications/Utilities` 与 `/Applications/Utilities`。
+- 新增反向域名归因、知识包归属桥接与模型说明保留测试，共 21 项单测。
+
 ## 0.6.1 — 2026-12-17
 
 - 知识包扩充到 **50 条**：补齐 Trae / Trae CN、OpenAI Codex、MiniMax、微信小程序运行环境、流量监控器 联通版、Cursor、VS Code、Wine、npm/Yarn/pnpm、Ollama、Android 模拟器、Flutter pub、Conda、Maven、pyenv/rbenv、Jupyter、Expo、Terraform、Kubernetes、SDKMAN、CocoaPods、PlatformIO、ESP-IDF、联通云盘、Playwright 等常见数据目录，以及 `~/Library/Caches` 下的 GeoServices、helpd、TypeScript、cacheimage、App Store、Apple 媒体服务、网易 UU 远程、腾讯 WorkBuddy、EdgeUpdater、小米互联等缓存归属；内置 `app/data/knowledge.json` 同步更新。

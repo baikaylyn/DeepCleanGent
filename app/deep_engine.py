@@ -291,6 +291,46 @@ def scan_extra_dirs(dirs, progress=None, skipped=None):
         out.append(_extra_dir_item(path, size, files=files, truncated=truncated))
     return out
 
+def _apply_knowledge_attribution(item, matches):
+    """知识包命中且本地没有更强归属时，把知识包结论写进 attributionHint 供详情卡片直接展示。"""
+    if not matches:
+        return
+    top = matches[0] if isinstance(matches[0], dict) else {}
+    owner = str(top.get("owner") or "").strip()
+    if not owner or owner == "无法确定":
+        return
+    kconf = str(top.get("confidence") or "medium").lower()
+    if kconf not in ("high", "medium", "low"):
+        kconf = "medium"
+    cur = item.get("attributionHint") if isinstance(item.get("attributionHint"), dict) else {}
+    cur_src = str(cur.get("source") or "")
+    cur_conf = str(cur.get("confidence") or "low").lower()
+    replace = False
+    if not cur:
+        replace = True
+    elif cur_src == "reverseDns" and kconf in ("high", "medium"):
+        replace = True
+    elif cur_src not in ("installedApp", "config", "configPath") and kconf == "high" and cur_conf != "high":
+        replace = True
+    if not replace:
+        return
+    reasons = top.get("matchReasons") or []
+    title = top.get("title") or top.get("id") or owner
+    basis = "知识包命中：%s" % title
+    if reasons:
+        basis += "（%s）" % "、".join(str(x) for x in reasons[:3])
+    item["attributionHint"] = {
+        "owner": owner,
+        "confidence": kconf,
+        "basis": basis,
+        "purpose": str(top.get("purpose") or top.get("whatItIs") or "").strip(),
+        "whyLeft": str(top.get("whyLeft") or "").strip(),
+        "deleteImpact": str(top.get("deleteImpact") or "").strip(),
+        "source": "knowledge",
+        "bundleId": "",
+    }
+
+
 def enrich_with_knowledge(items, kb):
     try:
         apps = local_evidence.installed_apps()
@@ -311,6 +351,10 @@ def enrich_with_knowledge(items, kb):
         except Exception:  # noqa: BLE001
             matches = []
         item["knowledgeMatches"] = matches
+        try:
+            _apply_knowledge_attribution(item, matches)
+        except Exception:  # noqa: BLE001
+            pass
         kind = item.get("kind") or ""
         what = item.get("whatItIs") or ""
         conf = item.get("confidence") or "low"

@@ -11,7 +11,10 @@ import plistlib
 import re
 
 HOME = os.path.expanduser("~")
-APP_ROOTS = ["/Applications", os.path.join(HOME, "Applications"), "/System/Applications"]
+APP_ROOTS = [
+    "/Applications", os.path.join(HOME, "Applications"), "/System/Applications",
+    "/System/Applications/Utilities", "/Applications/Utilities",
+]
 SENSITIVE_PARTS = (
     "auth", "token", "secret", "credential", "cookie", "session", "history",
     "jwt", "key", "password", "passwd", ".sqlite", "-wal", "-shm", "logs?",
@@ -31,6 +34,44 @@ GENERIC_TOKENS = {
     "apple", "google", "microsoft", "adobe", "amazon", "meta", "system", "mac", "macos",
     "com", "org", "net", "inc", "ltd", "client", "helper", "agent", "daemon",
 }
+
+# 反向域名（bundle id）目录的厂商前缀 → 普通用户看得懂的公司/产品名
+VENDOR_LABELS = {
+    "apple": "macOS 系统组件（Apple）",
+    "google": "Google",
+    "microsoft": "Microsoft",
+    "tencent": "腾讯",
+    "netease": "网易",
+    "alibaba": "阿里巴巴",
+    "aliyun": "阿里云",
+    "taobao": "阿里系（淘宝 / 支付宝）",
+    "xiaomi": "小米",
+    "baidu": "百度",
+    "bytedance": "字节跳动",
+    "dance": "字节跳动",
+    "huawei": "华为",
+    "bilibili": "哔哩哔哩",
+    "zhihu": "知乎",
+    "sina": "新浪",
+    "weibo": "微博",
+    "mozilla": "Mozilla（Firefox）",
+    "adobe": "Adobe",
+    "jetbrains": "JetBrains",
+    "docker": "Docker",
+    "spotify": "Spotify",
+    "valve": "Valve / Steam",
+    "steampowered": "Steam",
+    "ea": "EA",
+    "ubisoft": "Ubisoft（育碧）",
+    "blizzard": "暴雪",
+    "riotgames": "Riot Games",
+    "miHoYo": "米哈游",
+    "mihoyo": "米哈游",
+    "hoyoverse": "HoYoverse",
+    "neteasegames": "网易游戏",
+}
+_REVERSE_DNS_RE = re.compile(r"^(com|org|net|cn|io|cc|tv|me|app|dev)\.([A-Za-z0-9][A-Za-z0-9-]*)\.(.+)$")
+_KEEP_TAIL_RE = re.compile(r"^[A-Za-z0-9._\-\u4e00-\u9fff]{1,60}$")
 
 # 跨用户通用的知名软件数据目录约定（只作兜底，知识包/本机证据优先）
 KNOWN_DIR_CONVENTIONS = {
@@ -283,6 +324,56 @@ def _listing_line(hints):
     return ""
 
 
+def reverse_dns_attribution(item_name, listing=""):
+    """识别 com.apple.xxx / com.tencent.xxx / com.xxx.Game 这类 bundle id 目录名。
+
+    不依赖本机安装应用与知识包，至少说清楚是哪个厂商/包标识以及它属于什么类型的数据。
+    """
+    base = str(item_name or "").strip()
+    if base.lower().startswith("caches/"):
+        base = base.split("/", 1)[1]
+    base = base.rstrip("/")
+    m = _REVERSE_DNS_RE.match(base)
+    if not m:
+        return {}
+    tld, vendor, tail = m.group(1).lower(), m.group(2).lower(), m.group(3).strip(".")
+    if not tail or not _KEEP_TAIL_RE.match(tail):
+        return {}
+    tail_display = tail
+    if re.fullmatch(r"[A-Za-z0-9_-]+", tail_display) and tail_display.islower():
+        # 保留原始大小写不丢失；小写包名原样展示，不强行改单词
+        tail_display = tail
+    vendor_label = VENDOR_LABELS.get(vendor) or VENDOR_LABELS.get(vendor.lower())
+    listing_part = ("目录内可见 %s 等条目。" % "、".join(listing.split("、")[:6])) if listing else ""
+    if vendor == "apple" or vendor_label == "macOS 系统组件（Apple）":
+        owner = "macOS 系统组件（%s）" % tail_display
+        purpose = ("这是 Apple/macOS 系统组件「%s」（bundle id：%s）在本机生成的数据或缓存目录；"
+                   "属于系统组件，不是用户安装的第三方软件。%s" % (tail_display, base, listing_part))
+        basis = "目录名采用反向域名格式（bundle id）：%s，厂商前缀 %s 属于 Apple 系统组件。" % (base, tld + "." + vendor)
+        conf = "medium"
+    elif vendor_label:
+        has_readable_tail = bool(re.search(r"[\u4e00-\u9fff]", tail_display)) or len(tail_display) >= 4
+        owner = ("%s（%s）" % (vendor_label, tail_display)) if tail_display else vendor_label
+        purpose = ("这是「%s」旗下的「%s」（bundle id：%s）在本机生成或使用的数据/缓存目录。%s"
+                   % (vendor_label, tail_display, base, listing_part))
+        basis = ("目录名采用反向域名格式（bundle id）：%s；厂商前缀 %s 对应 %s，末段「%s」是具体应用或组件。"
+                 % (base, tld + "." + vendor, vendor_label, tail_display))
+        conf = "medium" if has_readable_tail else "low"
+    else:
+        has_cjk = bool(re.search(r"[\u4e00-\u9fff]", tail_display))
+        owner = "「%s」相关应用/游戏" % tail_display
+        purpose = ("这是 bundle id 为 %s 的应用或游戏「%s」在本机的数据/缓存目录；目录名遵循反向域名格式，"
+                   "前缀 %s.%s 是开发者标识，末段「%s」是应用或组件名。%s"
+                   % (base, tail_display, tld, vendor, tail_display, listing_part))
+        basis = ("目录名本身是应用包标识（bundle id）：%s；末段「%s」是应用/游戏名，"
+                 "前缀 %s.%s 是开发者标识。" % (base, tail_display, tld, vendor))
+        conf = "medium" if has_cjk or len(tail_display) >= 4 else "low"
+    return {
+        "owner": owner, "confidence": conf, "basis": basis, "purpose": purpose,
+        "source": "reverseDns", "bundleId": base,
+    }
+
+
 def _build_attribution(item, apps, hints):
     """结合本机应用匹配、配置字段、目录名约定给出确定的归属候选。"""
     name = str(item.get("name") or "")
@@ -338,6 +429,9 @@ def _build_attribution(item, apps, hints):
             "purpose": purpose + listing_part,
             "source": "convention", "bundleId": "",
         }
+    dns_attr = reverse_dns_attribution(name, listing)
+    if dns_attr:
+        return dns_attr
     # 配置里出现 xxx.app 路径时作为弱候选
     for hint in hints or []:
         if hint.startswith("配置文件 "):

@@ -239,7 +239,7 @@
   function attributionHtml(it) {
     const a = it.attributionHint || {};
     if (!a.owner) {
-      return '<div class="card muted">暂时没有从本地线索里确定具体软件；可以把目录加入后交给本地模型进一步分析。</div>';
+      return '<div class="card muted">暂时没有从本地线索或知识包里确定具体软件；可以交给本地模型进一步分析。</div>';
     }
     const conf = a.confidence || "medium";
     const confCls = conf === "high" ? "good" : (conf === "low" ? "warn" : "accent");
@@ -324,7 +324,7 @@
         '</div>' +
       '</div>' +
 
-      '<div class="section"><h3>本地归属判断</h3>' +
+      '<div class="section"><h3>归属判断（本地证据 / 知识包）</h3>' +
         attributionHtml(it) +
       '</div>' +
 

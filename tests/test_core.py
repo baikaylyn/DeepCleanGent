@@ -176,6 +176,22 @@ class TestModel(unittest.TestCase):
             srv.shutdown()
 
 
+class TestAttributionCopy(unittest.TestCase):
+    def test_model_apply_uses_attribution_delete_impact(self):
+        import model
+        parsed = {"owner": "无法确定", "purpose": "x", "whyLeft": "y",
+                  "deleteImpact": "z", "confidence": "low", "basis": []}
+        item = {"attributionHint": {
+            "owner": "macOS 帮助系统", "confidence": "high", "basis": "知识包命中",
+            "purpose": "帮助缓存", "whyLeft": "系统自动生成", "deleteImpact": "可以删除，会重新生成",
+        }}
+        res = model._apply_attribution(item, parsed)
+        self.assertEqual(res["owner"], "macOS 帮助系统")
+        self.assertEqual(res["purpose"], "帮助缓存")
+        self.assertEqual(res["whyLeft"], "系统自动生成")
+        self.assertEqual(res["deleteImpact"], "可以删除，会重新生成")
+
+
 class TestHiddenAttribution(unittest.TestCase):
     def test_local_breaks_down_generators(self):
         tmp = tempfile.mkdtemp()
@@ -341,6 +357,32 @@ class TestLocalEvidence(unittest.TestCase):
         self.assertEqual(local_evidence.match_installed_apps("com.apple.helpd", apps), [])
         hit = local_evidence.match_installed_apps("com.apple.Safari", apps)
         self.assertEqual(hit[0][0]["name"], "Safari")
+
+    def test_reverse_dns_attribution(self):
+        import local_evidence
+        a = local_evidence.reverse_dns_attribution("com.apple.xyzhelper")
+        self.assertIn("macOS 系统组件", a["owner"])
+        self.assertIn("xyzhelper", a["owner"])
+        self.assertIn("com.apple.xyzhelper", a["purpose"])
+        self.assertEqual(a["source"], "reverseDns")
+        b = local_evidence.reverse_dns_attribution("com.sikarugir.霍格沃茨之遗")
+        self.assertIn("霍格沃茨之遗", b["owner"])
+        self.assertIn("com.sikarugir.霍格沃茨之遗", b["purpose"])
+        c = local_evidence.reverse_dns_attribution("com.netease.uuremote.server")
+        self.assertIn("网易", c["owner"])
+        self.assertIn("uuremote.server", c["owner"])
+        self.assertEqual(local_evidence.reverse_dns_attribution("(null)"), {})
+        # 知识包命中应能补上归属卡片，并优先于 reverseDns 的通用说明
+        import knowledge as knowledge_mod
+        import deep_engine
+        kb = knowledge_mod.KnowledgeBase()
+        item = {"name": "Caches/com.apple.helpd", "path": "/nonexistent/Library/Caches/com.apple.helpd",
+                "kind": "应用缓存目录", "whatItIs": "缓存目录", "confidence": "low", "evidence": []}
+        deep_engine.enrich_with_knowledge([item], kb)
+        attr = item["attributionHint"]
+        self.assertIn("帮助系统", attr["owner"])
+        self.assertEqual(attr["source"], "knowledge")
+        self.assertTrue(attr["deleteImpact"])
 
     def test_cache_key_changes_with_local_hints(self):
         import analysis_cache

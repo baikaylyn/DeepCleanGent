@@ -286,10 +286,10 @@ def _apply_attribution(item, parsed):
         parsed["basis"] = ([b] if b else []) + existing_basis[:5]
         # 本地已有确定归属时，用基于本地证据的固定说明，避免小模型编造软件来历
         parsed["purpose"] = attr.get("purpose") or ("这是「%s」使用的本地数据/配置目录。" % owner)
-        parsed["whyLeft"] = (
+        parsed["whyLeft"] = attr.get("whyLeft") or (
             "由「%s」在本机运行或更新时自动创建，通常退出或卸载后不会自动清理。" % owner
         )
-        parsed["deleteImpact"] = (
+        parsed["deleteImpact"] = attr.get("deleteImpact") or (
             "删除后可能影响「%s」的配置、登录状态或本地缓存，可能下次启动重新生成或需要重新登录；"
             "建议确认不再使用该软件后再清理。" % owner
         )

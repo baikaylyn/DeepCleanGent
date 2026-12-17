@@ -7,10 +7,10 @@ DeepCleanGent 复用 ClearGent 的扫描内核，但目标不同：不只判断�
 ## 下载安装
 
 - Release 页面：<https://github.com/baikaylyn/DeepCleanGent/releases/latest>
-- 安装包：`DeepCleanGent-0.6.1.dmg`（macOS 11+，Apple Silicon 内置模型，Intel 可打开但内置模型需切换外部服务；模型首次使用在 App 内下载）
+- 安装包：`DeepCleanGent-0.6.2.dmg`（macOS 11+，Apple Silicon 内置模型，Intel 可打开但内置模型需切换外部服务；模型首次使用在 App 内下载）
 - 首次打开如遇系统拦阻：右键 App → 打开，或到「系统设置 → 隐私与安全性」允许。
 
-## 当前版本（0.6.1）
+## 当前版本（0.6.2）
 
 - macOS 原生 WKWebView 外壳（`/Applications/DeepCleanGent.app`），内部启动 App 自带的独立 Python 运行时运行本地服务（用户无需另装 Python / Command Line Tools），只监听 `127.0.0.1`。
 - 扫描 ClearGent 的残留 / 缓存 / 大文件位置，并补充主目录顶层隐藏目录（≥30 MB，最多 40 个；跳过 `.Trash` / `.ssh` / `.git` 等）。
@@ -21,6 +21,7 @@ DeepCleanGent 复用 ClearGent 的扫描内核，但目标不同：不只判断�
 - 批量分析未命中项：顶部「批量分析未命中（N）」顺序分析所有未命中知识库的目录，带进度条与取消；分析结果按目录信息 + 知识命中 + 模型缓存，相同条件不重复请求模型，点「重新让模型分析」强制刷新。
 - 候选知识管理：模型分析未命中目录后自动记为候选；设置 →「管理候选」可编辑归属/用途/删除影响/置信度，删除，或一键「合并到本地知识库」（写入 `knowledge/local.json` 立即生效）；也可导出 JSON 合并进 GitHub 知识包仓库。
 - 模型归属增强：要求结合本机应用匹配、目录内容、配置线索和常见目录约定尽量点名具体软件/项目，证据完全不足才标「无法确定」。
+- 未知 bundle id 目录自动归因：`com.apple.*`、`com.tencent.*`、`com.xxx.游戏名` 等自动写明厂商与包名；知识包命中的目录直接把归属、用途和删除影响写进归属卡片。
 - 知识包覆盖常见开发工具、应用缓存和 `~/Library/Caches` 系统缓存（50 条，启动自动同步 GitHub 最新版）。
 - 自选目录扫描带快速估算上限（约 2 万文件 / 6 层 / 2.5 秒，总 12 秒），自动跳过系统/临时目录，并逐项显示进度。
 - 候选知识同名目录自动加路径哈希，避免不同路径互相覆盖。
