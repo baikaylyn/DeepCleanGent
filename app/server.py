@@ -388,7 +388,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/settings":
                 allowed = ("manifestUrl", "modelMode", "builtinModel", "modelEndpoint",
                            "modelName", "modelEnabled", "modelTimeout", "autoSyncKnowledge",
-                           "includeLibraryCaches", "includeAppSupport", "extraScanDirs")
+                           "includeLibraryCaches", "includeAppSupport", "includeContainers", "extraScanDirs")
                 old = dict(APP.settings)
                 new = dict(old)
                 for k in allowed:
@@ -407,6 +407,8 @@ class Handler(BaseHTTPRequestHandler):
                 new["includeLibraryCaches"] = bool(new.get("includeLibraryCaches"))
             if "includeAppSupport" in new:
                 new["includeAppSupport"] = bool(new.get("includeAppSupport"))
+            if "includeContainers" in new:
+                new["includeContainers"] = bool(new.get("includeContainers"))
                 extra = new.get("extraScanDirs")
                 if isinstance(extra, str):
                     extra = extra.splitlines()

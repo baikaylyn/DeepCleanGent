@@ -1,3 +1,9 @@
+## 0.8.0
+- 扩展只读扫描范围到 `~/Library/Containers`（沙盒应用容器）和 `~/Library/Group Containers`（应用共享容器）：设置新增 `includeContainers`（默认开启），左侧新增「应用容器」筛选标签（同时汇总两类容器）。
+- 容器扫描限制：各取占用最大的 15 项、≥1 MB；单目录最多 8000 文件 / 3 层 / 0.5 秒，每类总耗时上限 8 秒，超出时标记快速估算；跳过隐藏目录与无名称的纯 UUID 沙盒容器（其元数据通常受系统保护，读不出归属）。
+- 容器目录自动归因：`Containers/com.apple.geod` → macOS 系统组件（geod）、`Containers/5ZSL2CJU2T.com.dingtalk.mac` → DingTalk、`Group Containers/group.com.apple.storekit` → macOS 系统组件（storekit）。
+- 新增容器扫描单测（跳过 UUID、沙盒/共享容器归因、设置字段），共 32 项单测。
+
 ## 0.7.0
 - 扩展只读扫描范围到 `~/Library/Application Support`：新增「应用数据」筛选标签和设置开关 `includeAppSupport`（默认开启），按有上限的快速估算取占用最大的 20 个应用数据目录；单目录最多 12000 文件 / 4 层 / 0.8 秒，总耗时上限 10 秒，超出时标记快速估算。
 - 应用数据目录归因：修复带前缀名称（如 `Application Support/`、`Caches/`）干扰已安装应用匹配和反向域名识别的问题；`_apply_knowledge_attribution` 不再覆盖 `source=metadata` 的本地元数据归属。

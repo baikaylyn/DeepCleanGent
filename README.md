@@ -7,14 +7,15 @@ DeepCleanGent 复用 ClearGent 的扫描内核，但目标不同：不只判断�
 ## 下载安装
 
 - Release 页面：<https://github.com/baikaylyn/DeepCleanGent/releases/latest>
-- 安装包：`DeepCleanGent-0.7.0.dmg`（macOS 11+，Apple Silicon 使用包内 arm64 运行时，Intel 首次使用自动下载 x64 运行时；模型首次使用在 App 内下载）
+- 安装包：`DeepCleanGent-0.8.0.dmg`（macOS 11+，Apple Silicon 使用包内 arm64 运行时，Intel 首次使用自动下载 x64 运行时；模型首次使用在 App 内下载）
 - 首次打开如遇系统拦阻：右键 App → 打开，或到「系统设置 → 隐私与安全性」允许。
 
-## 当前版本（0.7.0）
+## 当前版本（0.8.0）
 
 - macOS 原生 WKWebView 外壳（`/Applications/DeepCleanGent.app`），内部启动 App 自带的独立 Python 运行时运行本地服务（用户无需另装 Python / Command Line Tools），只监听 `127.0.0.1`。
 - 扫描 ClearGent 的残留 / 缓存 / 大文件位置，并补充主目录顶层隐藏目录（≥30 MB，最多 40 个；跳过 `.Trash` / `.ssh` / `.git` 等）。
 - 内置知识库 `app/data/knowledge.json`（103 条），按目录名、bundle id、路径和关键词命中并返回匹配理由。
+- 新增 `~/Library/Containers`（沙盒应用容器）与 `~/Library/Group Containers`（应用共享容器）只读扫描：默认开启，设置里可关闭，各取占用最大的 15 项；自动跳过无应用名的纯 UUID 目录，目录仍按包标识/厂商自动归因。
 - 新增 `~/Library/Application Support` 应用数据扫描（默认开启，设置里可关闭，取占用最大的 20 项；单目录有文件数/深度/时间上限，避免卡顿）。
 - 应用数据目录同样自动读取目录内项目/应用元数据、已安装应用匹配、反向域名与知识包归因；本机元数据置信度较高时不会被较弱的知识包命中覆盖。
 - 反向域名归因支持 `group.` 前缀和 Apple 开发团队前缀（如 `group.com.tencent.xinWeChat`、`5ZSL2CJU2T.com.dingtalk.mac`），未知厂商且末段为 `mac`/`client` 等平台后缀时按厂商名展示。

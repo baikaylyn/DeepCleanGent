@@ -27,6 +27,7 @@ DEFAULT_SETTINGS = {
     "autoSyncKnowledge": True,
     "includeLibraryCaches": True,
     "includeAppSupport": True,
+    "includeContainers": True,
     "extraScanDirs": [],
 }
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import time
 
 import core
@@ -23,6 +24,10 @@ APP_SUPPORT_MIN_BYTES = 1 * 1024 * 1024
 APP_SUPPORT_LIMIT = 20
 APP_SUPPORT_DIR_SECONDS = 0.8
 APP_SUPPORT_TOTAL_SECONDS = 10.0
+CONTAINERS_MIN_BYTES = 1 * 1024 * 1024
+CONTAINERS_LIMIT = 15
+CONTAINER_DIR_SECONDS = 0.5
+CONTAINER_TOTAL_SECONDS = 8.0
 
 
 def _hidden_item(entry, size):
@@ -216,6 +221,107 @@ def scan_app_support(root=None, limit=APP_SUPPORT_LIMIT, min_bytes=APP_SUPPORT_M
         _app_support_item(name, size, path, root=root, truncated=truncated, files=files)
         for name, size, path, truncated, files in found[:limit]
     ]
+
+
+def _uuid_like(name):
+    return bool(re.match(r"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$", name or ""))
+
+
+def _container_item(entry, size, path, root=None, truncated=False, files=0, group=False):
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        mtime = 0
+    if truncated:
+        size_text = "快速估算约 %s（%d 个文件，已到遍历上限）" % (large._human(size), files)
+    else:
+        size_text = "%s · 目录汇总" % large._human(size)
+    if group:
+        folder = "Group Containers"
+        location = "libraryGroupContainers"
+        location_title = "Library/Group Containers 应用共享容器"
+        location_short = "共享容器"
+        kind = "应用共享容器"
+        what = (
+            "这是 ~/Library/Group Containers 下的应用共享容器「%s」，当前占用 %s。"
+            "通常由同一开发者的多个应用或主程序与扩展共享数据（配置、登录状态、数据库等）使用。"
+            % (entry, large._human(size))
+        )
+    else:
+        folder = "Containers"
+        location = "libraryContainers"
+        location_title = "Library/Containers 沙盒应用容器"
+        location_short = "沙盒容器"
+        kind = "沙盒应用容器"
+        what = (
+            "这是 ~/Library/Containers 下的沙盒应用数据容器「%s」，当前占用 %s。"
+            "某个开启了 macOS 沙盒的应用把配置、缓存、数据库放在这个独立容器里；"
+            "目录名通常是该应用的包标识（bundle id）。"
+            % (entry, large._human(size))
+        )
+    return {
+        "id": path,
+        "name": folder + "/" + entry,
+        "path": path,
+        "location": location,
+        "locationTitle": location_title,
+        "locationShort": location_short,
+        "sizeBytes": size,
+        "mtime": mtime,
+        "risk": "caution",
+        "kind": kind,
+        "whatItIs": what,
+        "whyLeft": "由对应应用运行时由 macOS 或应用自身创建；卸载应用后可能继续残留。本软件只读分析，不会自动删除。",
+        "confidence": "low",
+        "relatedApp": "",
+        "evidence": [size_text, path],
+        "sizeTruncated": bool(truncated),
+    }
+
+
+def _scan_container_root(root, limit, min_bytes, group=False):
+    if not os.path.isdir(root) or os.path.islink(root):
+        return []
+    found = []
+    try:
+        with os.scandir(root) as it:
+            entries = [e for e in it if e.is_dir(follow_symlinks=False) and not e.name.startswith(".")]
+    except OSError:
+        return []
+    deadline = time.monotonic() + CONTAINER_TOTAL_SECONDS
+    for e in entries:
+        # 纯 UUID 的沙盒容器目录名不含应用信息，元数据又通常受系统保护，读不出归属，直接跳过
+        if not group and _uuid_like(e.name):
+            continue
+        remaining = deadline - time.monotonic()
+        if remaining <= 0.05:
+            break
+        try:
+            size, files, truncated = _fast_dir_stats(
+                e.path, max_files=8000, max_depth=3,
+                max_seconds=min(CONTAINER_DIR_SECONDS, remaining),
+            )
+        except Exception:  # noqa: BLE001
+            continue
+        if size >= min_bytes:
+            found.append((e.name, size, e.path, truncated, files))
+    found.sort(key=lambda x: -x[1])
+    return [
+        _container_item(name, size, path, root=root, truncated=truncated, files=files, group=group)
+        for name, size, path, truncated, files in found[:limit]
+    ]
+
+
+def scan_library_containers(root=None, limit=CONTAINERS_LIMIT, min_bytes=CONTAINERS_MIN_BYTES):
+    """只读统计 ~/Library/Containers 顶层沙盒容器（跳过无名称的 UUID 目录与隐藏目录）。"""
+    root = root or os.path.join(HOME, "Library", "Containers")
+    return _scan_container_root(root, limit, min_bytes, group=False)
+
+
+def scan_group_containers(root=None, limit=CONTAINERS_LIMIT, min_bytes=CONTAINERS_MIN_BYTES):
+    """只读统计 ~/Library/Group Containers 顶层共享容器。"""
+    root = root or os.path.join(HOME, "Library", "Group Containers")
+    return _scan_container_root(root, limit, min_bytes, group=True)
 
 EXTRA_SCAN_MAX_FILES = 20000
 EXTRA_SCAN_MAX_DEPTH = 6
@@ -485,6 +591,18 @@ def run_scan(manager, kb):
                 if it.get("path") not in existing:
                     items.append(it)
                     existing.add(it.get("path"))
+
+        if settings.get("includeContainers", True):
+            manager.update_state(status="正在只读分析 Library/Containers 与 Group Containers 应用容器…", progress=0.87)
+            for scanner in (scan_library_containers, scan_group_containers):
+                try:
+                    containers = scanner()
+                except Exception:  # noqa: BLE001
+                    containers = []
+                for it in containers:
+                    if it.get("path") not in existing:
+                        items.append(it)
+                        existing.add(it.get("path"))
 
         extra_dirs = settings.get("extraScanDirs") or []
         extra_skipped = []

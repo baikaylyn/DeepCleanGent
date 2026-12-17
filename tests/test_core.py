@@ -497,6 +497,42 @@ class TestScanScope(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_container_scan_skips_uuid_and_attributes_group(self):
+        import deep_engine
+        import local_evidence
+        tmp = tempfile.mkdtemp()
+        try:
+            croot = os.path.join(tmp, "Containers")
+            groot = os.path.join(tmp, "Group Containers")
+            os.makedirs(croot)
+            os.makedirs(groot)
+            for name, size in [("com.example.CoolApp", 3000), ("com.example.tiny", 10),
+                               ("08C5F440-5515-4720-9F82-EF83031C443C", 5000)]:
+                d = os.path.join(croot, name)
+                os.makedirs(d)
+                with open(os.path.join(d, "data.db"), "wb") as fh:
+                    fh.write(b"x" * size)
+            for name, size in [("group.com.tencent.demo", 2500), ("5A4RE8SF68.com.example.small", 20)]:
+                d = os.path.join(groot, name)
+                os.makedirs(d)
+                with open(os.path.join(d, "shared.db"), "wb") as fh:
+                    fh.write(b"y" * size)
+            citems = deep_engine.scan_library_containers(root=croot, limit=5, min_bytes=100)
+            self.assertEqual(len(citems), 1)
+            self.assertEqual(citems[0]["name"], "Containers/com.example.CoolApp")
+            self.assertEqual(citems[0]["location"], "libraryContainers")
+            self.assertIn("沙盒应用容器", citems[0]["kind"])
+            local_evidence.enrich_item(citems[0], apps=[])
+            self.assertEqual((citems[0].get("attributionHint") or {}).get("owner"), "「CoolApp」相关应用/游戏")
+            gitems = deep_engine.scan_group_containers(root=groot, limit=5, min_bytes=100)
+            self.assertEqual(len(gitems), 1)
+            self.assertEqual(gitems[0]["location"], "libraryGroupContainers")
+            self.assertIn("应用共享容器", gitems[0]["kind"])
+            local_evidence.enrich_item(gitems[0], apps=[])
+            self.assertIn("腾讯", (gitems[0].get("attributionHint") or {}).get("owner") or "")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
     def test_extra_dirs_and_settings(self):
         import deep_engine
         import store
@@ -543,6 +579,8 @@ class TestScanScope(unittest.TestCase):
             self.assertEqual(store.DEFAULT_SETTINGS["extraScanDirs"], [])
             self.assertIn("includeAppSupport", store.DEFAULT_SETTINGS)
             self.assertTrue(store.DEFAULT_SETTINGS["includeAppSupport"])
+            self.assertIn("includeContainers", store.DEFAULT_SETTINGS)
+            self.assertTrue(store.DEFAULT_SETTINGS["includeContainers"])
         finally:
             deep_engine.EXTRA_SCAN_MAX_FILES = old_max
             shutil.rmtree(tmp, ignore_errors=True)
