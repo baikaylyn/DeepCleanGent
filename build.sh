@@ -68,12 +68,12 @@ fetch_python_runtime arm64 aarch64
 fetch_python_runtime x64 x86_64
 
 echo "==> 生成图标"
-if command -v python3 >/dev/null 2>&1 && python3 -c "import PIL" >/dev/null 2>&1; then
+if [ -f "$DIR/assets/AppIcon-1024.png" ] && command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
     python3 "$DIR/tools/make_icon.py" >/dev/null
 elif [ -f "$DIR/assets/AppIcon.icns" ]; then
     cp "$DIR/assets/AppIcon.icns" "$DIR/build/AppIcon.icns"
 else
-    echo "   (没有 Pillow，跳过图标生成)"
+    echo "   (缺少图标源文件，跳过图标生成)"
 fi
 
 echo "==> 组装应用包"

@@ -7,14 +7,15 @@ DeepCleanGent 复用 ClearGent 的扫描内核，但目标不同：不只判断�
 ## 下载安装
 
 - Release 页面：<https://github.com/baikaylyn/DeepCleanGent/releases/latest>
-- 安装包：`DeepCleanGent-0.15.0.dmg`（macOS 11+，Apple Silicon 使用包内 arm64 运行时，Intel 首次使用自动下载 x64 运行时；模型首次使用在 App 内下载）
+- 安装包：`DeepCleanGent-0.16.0.dmg`（macOS 11+，Apple Silicon 使用包内 arm64 运行时，Intel 首次使用自动下载 x64 运行时；模型首次使用在 App 内下载）
 - 首次打开如遇系统拦阻：右键 App → 打开，或到「系统设置 → 隐私与安全性」允许。
 
-## 当前版本（0.15.0）
+## 当前版本（0.16.0）
 
 - macOS 原生 WKWebView 外壳（`/Applications/DeepCleanGent.app`），内部启动 App 自带的独立 Python 运行时运行本地服务（用户无需另装 Python / Command Line Tools），只监听 `127.0.0.1`。
 - 扫描 ClearGent 的残留 / 缓存 / 大文件位置，并补充主目录顶层隐藏目录（≥30 MB，最多 40 个；跳过 `.Trash` / `.ssh` / `.git` 等）。
 - 内置知识库 `app/data/knowledge.json`（103 条），按目录名、bundle id、路径和关键词命中并返回匹配理由。
+- 新增专属应用图标与界面 Logo：深蓝到靛紫渐变圆角底、发光文件夹叠加强化放大镜与薄荷星光，已生成 AppIcon.icns 并用于应用图标、窗口顶栏 Logo 与网页 favicon；图标生成脚本改为直接基于 1024 源图（不依赖 Pillow）。
 - 顶栏新增「复核可能残留（N）」：只把可能残留（本机未找到已安装应用）和尚未确认归属的条目交给本地模型逐项复核，与「批量分析未命中」分开；尚未确认归属的条目也会显示处置建议。
 - 新增自包含 HTML 可视化报告：点击「导出报告」时同时生成 Markdown 与 HTML（深色界面、状态统计卡片、按关联状态筛选、关键字搜索、归属/用途/处置建议/删除影响/判断依据一览），可离线打开与分享。
 - 归属卡片新增「处置建议」：按关联软件状态自动给出只读参考（可能已卸载/仍已安装/系统组件/项目元数据），报告新增总览表、逐项处置建议与判断依据。

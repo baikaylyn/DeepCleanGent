@@ -1,3 +1,8 @@
+## 0.16.0
+- 新增专属 Logo / 应用图标：`assets/AppIcon-1024.png`（透明底圆角图标，深海军蓝到靛紫渐变 + 青绿/天蓝发光文件夹 + 放大镜与薄荷星光），生成 `assets/AppIcon.icns`、`app/web/icon-128.png`。
+- 应用顶栏原「D」字母块改为展示图标图片，并新增网页 favicon；`tools/make_icon.py` 改为仅依赖 macOS 自带 `sips` 与 `iconutil`，旧版因缺少 Pillow 跳过图标的问题不再存在；`build.sh` 优先从 1024 源图生成图标。
+- 构建产物与 `/Applications/DeepCleanGent.app/Contents/Resources/AppIcon.icns` 同步更新。
+
 ## 0.15.0
 - 新增「复核可能残留」批量范围：`deep_analyze.select_batch_items(items, scope)` 支持 `unmatched`（知识库未命中）与 `uncertain`（`installStatus.state == not_found` 或尚无归属）；`POST /api/analyze/batch` 接受 `scope`，批次状态记录 `scope`，进度条文案区分两种批量。
 - 顶栏新增「复核可能残留（N）」按钮，数量随扫描和筛选实时统计；尚未确认归属的详情卡片也会显示「归属尚未确认，建议保留，并先查明来源」处置建议。

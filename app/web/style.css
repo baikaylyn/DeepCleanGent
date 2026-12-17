@@ -28,10 +28,9 @@ button, input { font: inherit; color: inherit; }
 }
 .brand { display: flex; align-items: center; gap: 12px; }
 .logo {
-  width: 38px; height: 38px; border-radius: 11px;
-  display: grid; place-items: center; font-weight: 800; font-size: 19px;
-  color: #10131d; background: linear-gradient(135deg, var(--accent2), var(--accent));
-  box-shadow: 0 6px 18px rgba(107, 100, 255, .35);
+  width: 38px; height: 38px; border-radius: 10px;
+  display: block; object-fit: contain; background: transparent;
+  box-shadow: 0 6px 18px rgba(63, 131, 255, .32);
 }
 .title { font-size: 17px; font-weight: 700; letter-spacing: .2px; }
 .subtitle { color: var(--muted); font-size: 11px; margin-top: 1px; }
