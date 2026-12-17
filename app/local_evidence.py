@@ -80,6 +80,7 @@ _KEEP_TAIL_RE = re.compile(r"^[A-Za-z0-9._\-\u4e00-\u9fff]{1,60}$")
 
 # 跨用户通用的知名软件数据目录约定（只作兜底，知识包/本机证据优先）
 KNOWN_DIR_CONVENTIONS = {
+    "diagnosticreports": ("macOS 诊断报告（DiagnosticReports）", "macOS 系统保存的应用崩溃日志与诊断报告的目录，常出现在 ~/Library/Logs 下，用于排查应用异常退出。"),
     ".codex": ("OpenAI Codex", "OpenAI Codex（Codex CLI / IDE 扩展）的本地配置、会话与插件数据目录。"),
     ".trae": ("Trae", "Trae AI IDE 的本地数据目录（插件、会话、工具宿主等）。"),
     ".trae-cn": ("Trae CN", "Trae 国内版 AI IDE 的本地数据目录（插件、内置技能、会话、工具宿主等）。"),
@@ -504,6 +505,8 @@ def probe_item(item, apps=None):
         name = raw_name
     else:
         name = os.path.basename(path.rstrip(os.sep)) if path else ""
+    if name.endswith(".savedState"):
+        name = name[:-len(".savedState")]
     hints = []
     if apps is None:
         apps = installed_apps()
@@ -540,6 +543,8 @@ def reverse_dns_attribution(item_name, listing=""):
         base = base.rsplit("/", 1)[-1]
     base = base.rstrip("/")
     probe = base
+    if probe.endswith(".savedState"):
+        probe = probe[:-len(".savedState")]
     if probe.lower().startswith("group."):
         probe = probe.split(".", 1)[1]
     elif re.match(r"^[A-Z0-9]{10}\.", probe):
@@ -603,6 +608,8 @@ def _build_attribution(item, apps, hints):
         name = raw_name
     else:
         name = os.path.basename(path.rstrip(os.sep)) if path else ""
+    if name.endswith(".savedState"):
+        name = name[:-len(".savedState")]
     listing = _listing_line(hints)
     matched = match_installed_apps(name, apps)
     if matched:

@@ -1,3 +1,9 @@
+## 0.9.0
+- 扩展只读扫描范围到四个常见 Library 残留位置：`~/Library/Logs`（应用日志）、`~/Library/HTTPStorages`（网络缓存）、`~/Library/WebKit`（WebKit 应用数据）、`~/Library/Saved Application State`（窗口恢复状态）；新增设置 `includeLibraryExtras`（默认开启）和左侧「其他残留」筛选标签，合计取占用最大的 20 项（≥1 MB，单目录 8000 文件 / 3 层 / 0.5 秒，总耗时上限 8 秒）。
+- 窗口恢复状态归因：自动去掉 `.savedState` 后缀再按包标识/已安装应用/知识包归因（如 `com.tencent.xinWeChat.savedState` → 腾讯 xinWeChat）。
+- 新增 `DiagnosticReports` 通用约定：识别为 macOS 诊断报告目录（应用崩溃日志与诊断报告）。
+- 新增其他残留扫描与窗口恢复状态归因测试，共 33 项单测。
+
 ## 0.8.0
 - 扩展只读扫描范围到 `~/Library/Containers`（沙盒应用容器）和 `~/Library/Group Containers`（应用共享容器）：设置新增 `includeContainers`（默认开启），左侧新增「应用容器」筛选标签（同时汇总两类容器）。
 - 容器扫描限制：各取占用最大的 15 项、≥1 MB；单目录最多 8000 文件 / 3 层 / 0.5 秒，每类总耗时上限 8 秒，超出时标记快速估算；跳过隐藏目录与无名称的纯 UUID 沙盒容器（其元数据通常受系统保护，读不出归属）。

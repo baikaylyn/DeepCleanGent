@@ -28,6 +28,7 @@ DEFAULT_SETTINGS = {
     "includeLibraryCaches": True,
     "includeAppSupport": True,
     "includeContainers": True,
+    "includeLibraryExtras": True,
     "extraScanDirs": [],
 }
 

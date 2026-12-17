@@ -50,6 +50,7 @@
         <button class="tab" data-filter="caches">应用缓存</button>
         <button class="tab" data-filter="appsupport">应用数据</button>
         <button class="tab" data-filter="containers">应用容器</button>
+        <button class="tab" data-filter="extras">其他残留</button>
       </div>
       <div id="itemList" class="item-list">
         <div class="empty">点击右上角「重新扫描」开始。</div>
@@ -91,6 +92,7 @@
       <label class="check-line"><input type="checkbox" id="includeLibraryCachesInput"> 纳入 ~/Library/Caches 应用缓存（取占用最大的 20 项）</label>
       <label class="check-line"><input type="checkbox" id="includeAppSupportInput"> 纳入 ~/Library/Application Support 应用数据（取占用最大的 20 项）</label>
       <label class="check-line"><input type="checkbox" id="includeContainersInput"> 纳入 ~/Library/Containers 与 Group Containers 应用容器（各取占用最大的 15 项，跳过无名称的 UUID 目录）</label>
+      <label class="check-line"><input type="checkbox" id="includeLibraryExtrasInput"> 纳入 ~/Library/Logs、HTTPStorages、WebKit、Saved Application State 残留（取占用最大的 20 项）</label>
       <label>额外扫描目录（每行一个绝对路径，支持 ~）</label>
       <textarea id="extraScanDirsInput" class="input textarea" rows="3" placeholder="例如：~/Downloads/测试项目 或 /Users/me/work/cache"></textarea>
       <div class="candidate-row">

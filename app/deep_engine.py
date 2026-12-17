@@ -28,6 +28,10 @@ CONTAINERS_MIN_BYTES = 1 * 1024 * 1024
 CONTAINERS_LIMIT = 15
 CONTAINER_DIR_SECONDS = 0.5
 CONTAINER_TOTAL_SECONDS = 8.0
+LIBRARY_EXTRAS_MIN_BYTES = 1 * 1024 * 1024
+LIBRARY_EXTRAS_LIMIT = 20
+LIBRARY_EXTRAS_DIR_SECONDS = 0.5
+LIBRARY_EXTRAS_TOTAL_SECONDS = 8.0
 
 
 def _hidden_item(entry, size):
@@ -323,6 +327,82 @@ def scan_group_containers(root=None, limit=CONTAINERS_LIMIT, min_bytes=CONTAINER
     root = root or os.path.join(HOME, "Library", "Group Containers")
     return _scan_container_root(root, limit, min_bytes, group=True)
 
+
+LIBRARY_EXTRA_ROOTS = (
+    ("Logs", "应用日志目录", "应用或系统组件写下的运行日志、崩溃记录与调试输出"),
+    ("HTTPStorages", "应用网络缓存目录", "应用通过系统网络组件保存的缓存、Cookie 或请求数据（bundle id 目录）"),
+    ("WebKit", "WebKit 应用数据目录", "使用系统 WebKit 内核的应用保存的网页缓存、Cookie 或本地存储（bundle id 目录）"),
+    ("Saved Application State", "窗口恢复状态目录", "应用退出时保存的窗口与界面恢复状态（通常以 .savedState 结尾）"),
+)
+_LIBRARY_EXTRA_META = {name: (kind, desc) for name, kind, desc in LIBRARY_EXTRA_ROOTS}
+
+
+def _library_extra_item(root_name, entry, size, path, truncated=False, files=0):
+    kind, desc = _LIBRARY_EXTRA_META.get(root_name, ("Library 应用残留", "应用或系统组件保存的数据"))
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        mtime = 0
+    if truncated:
+        size_text = "快速估算约 %s（%d 个文件，已到遍历上限）" % (large._human(size), files)
+    else:
+        size_text = "%s · 目录汇总" % large._human(size)
+    return {
+        "id": path,
+        "name": root_name + "/" + entry,
+        "path": path,
+        "location": "libraryExtras",
+        "locationTitle": "Library 其他应用残留（Logs / HTTPStorages / WebKit / Saved Application State）",
+        "locationShort": "其他残留",
+        "sizeBytes": size,
+        "mtime": mtime,
+        "risk": "caution",
+        "kind": kind,
+        "whatItIs": (
+            "这是 ~/Library/%s 下的「%s」，当前占用 %s。这里通常是%s。"
+            % (root_name, entry, large._human(size), desc)
+        ),
+        "whyLeft": "由对应应用或系统组件运行时自动创建；应用卸载后可能继续残留。本软件只读分析，不会自动删除。",
+        "confidence": "low",
+        "relatedApp": "",
+        "evidence": [size_text, path],
+        "sizeTruncated": bool(truncated),
+    }
+
+
+def scan_library_extras(roots=None, limit=LIBRARY_EXTRAS_LIMIT, min_bytes=LIBRARY_EXTRAS_MIN_BYTES):
+    """只读统计 Logs / HTTPStorages / WebKit / Saved Application State 顶层子目录，按占用取最大的若干项。"""
+    if roots is None:
+        roots = [(name, os.path.join(HOME, "Library", name)) for name, _, _ in LIBRARY_EXTRA_ROOTS]
+    found = []
+    deadline = time.monotonic() + LIBRARY_EXTRAS_TOTAL_SECONDS
+    for root_name, root in roots:
+        if not os.path.isdir(root) or os.path.islink(root):
+            continue
+        try:
+            with os.scandir(root) as it:
+                entries = [e for e in it if e.is_dir(follow_symlinks=False) and not e.name.startswith(".")]
+        except OSError:
+            continue
+        for e in entries:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0.05:
+                break
+            try:
+                size, files, truncated = _fast_dir_stats(
+                    e.path, max_files=8000, max_depth=3,
+                    max_seconds=min(LIBRARY_EXTRAS_DIR_SECONDS, remaining),
+                )
+            except Exception:  # noqa: BLE001
+                continue
+            if size >= min_bytes:
+                found.append((size, root_name, e.name, e.path, truncated, files))
+    found.sort(key=lambda x: -x[0])
+    return [
+        _library_extra_item(root_name, entry, size, path, truncated=truncated, files=files)
+        for size, root_name, entry, path, truncated, files in found[:limit]
+    ]
+
 EXTRA_SCAN_MAX_FILES = 20000
 EXTRA_SCAN_MAX_DEPTH = 6
 EXTRA_SCAN_MAX_SECONDS = 2.5
@@ -603,6 +683,17 @@ def run_scan(manager, kb):
                     if it.get("path") not in existing:
                         items.append(it)
                         existing.add(it.get("path"))
+
+        if settings.get("includeLibraryExtras", True):
+            manager.update_state(status="正在只读分析 Library 其他残留（Logs / HTTPStorages / WebKit / Saved Application State）…", progress=0.885)
+            try:
+                extras = scan_library_extras()
+            except Exception:  # noqa: BLE001
+                extras = []
+            for it in extras:
+                if it.get("path") not in existing:
+                    items.append(it)
+                    existing.add(it.get("path"))
 
         extra_dirs = settings.get("extraScanDirs") or []
         extra_skipped = []

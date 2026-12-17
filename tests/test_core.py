@@ -533,6 +533,42 @@ class TestScanScope(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_library_extras_scan_and_savedstate_attribution(self):
+        import deep_engine
+        import local_evidence
+        tmp = tempfile.mkdtemp()
+        try:
+            p1 = os.path.join(tmp, "saved")
+            p2 = os.path.join(tmp, "http")
+            p3 = os.path.join(tmp, "logs")
+            for d in (p1, p2, p3):
+                os.makedirs(d)
+            for base, name, size in [
+                (p1, "com.tencent.xinWeChat.savedState", 3000),
+                (p2, "com.apple.Safari", 2000),
+                (p3, "SomeApp.logs", 500),
+            ]:
+                d = os.path.join(base, name)
+                os.makedirs(d)
+                with open(os.path.join(d, "f.bin"), "wb") as fh:
+                    fh.write(b"z" * size)
+            roots = [("Saved Application State", p1), ("HTTPStorages", p2), ("Logs", p3)]
+            items = deep_engine.scan_library_extras(roots=roots, limit=5, min_bytes=100)
+            self.assertEqual([x["sizeBytes"] for x in items], [3000, 2000, 500])
+            self.assertEqual(items[0]["location"], "libraryExtras")
+            self.assertTrue(items[0]["name"].startswith("Saved Application State/"))
+            self.assertIn("窗口恢复状态", items[0]["kind"])
+            local_evidence.enrich_item(items[0], apps=[])
+            attr = items[0].get("attributionHint") or {}
+            self.assertEqual(attr.get("source"), "reverseDns")
+            self.assertIn("腾讯", attr.get("owner") or "")
+            self.assertIn("xinWeChat", attr.get("owner") or "")
+            diag = {"name": "Logs/DiagnosticReports", "path": os.path.join(p3, "DiagnosticReports")}
+            local_evidence.enrich_item(diag, apps=[])
+            self.assertIn("诊断报告", (diag.get("attributionHint") or {}).get("owner") or "")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
     def test_extra_dirs_and_settings(self):
         import deep_engine
         import store
@@ -581,6 +617,8 @@ class TestScanScope(unittest.TestCase):
             self.assertTrue(store.DEFAULT_SETTINGS["includeAppSupport"])
             self.assertIn("includeContainers", store.DEFAULT_SETTINGS)
             self.assertTrue(store.DEFAULT_SETTINGS["includeContainers"])
+            self.assertIn("includeLibraryExtras", store.DEFAULT_SETTINGS)
+            self.assertTrue(store.DEFAULT_SETTINGS["includeLibraryExtras"])
         finally:
             deep_engine.EXTRA_SCAN_MAX_FILES = old_max
             shutil.rmtree(tmp, ignore_errors=True)
