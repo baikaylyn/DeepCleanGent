@@ -285,6 +285,19 @@ class TestLocalEvidence(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_vendor_token_does_not_mismatch(self):
+        import local_evidence
+        apps = [
+            {"name": "App Store", "bundleId": "com.apple.AppStore", "nameKey": "appstore",
+             "bundleKey": "comappleappstore", "path": "/System/Applications/App Store.app"},
+            {"name": "Safari", "bundleId": "com.apple.Safari", "nameKey": "safari",
+             "bundleKey": "comapplesafari", "path": "/Applications/Safari.app"},
+        ]
+        # com.apple.helpd 不是 App Store，不能仅凭 apple 厂商词误匹配
+        self.assertEqual(local_evidence.match_installed_apps("com.apple.helpd", apps), [])
+        hit = local_evidence.match_installed_apps("com.apple.Safari", apps)
+        self.assertEqual(hit[0][0]["name"], "Safari")
+
     def test_cache_key_changes_with_local_hints(self):
         import analysis_cache
         base = {"name": ".x", "path": "/tmp/.x", "sizeBytes": 1, "mtime": 1}
@@ -293,6 +306,99 @@ class TestLocalEvidence(unittest.TestCase):
         self.assertNotEqual(k1, k2)
         self.assertIn("autoSyncKnowledge", __import__("store").DEFAULT_SETTINGS)
         self.assertTrue(__import__("store").DEFAULT_SETTINGS["autoSyncKnowledge"])
+
+
+class TestScanScope(unittest.TestCase):
+    def test_library_caches_top_items(self):
+        import deep_engine
+        tmp = tempfile.mkdtemp()
+        try:
+            for name, size in [("big", 3000), ("small", 10), ("mid", 1500)]:
+                d = os.path.join(tmp, name)
+                os.makedirs(d)
+                with open(os.path.join(d, "blob.bin"), "wb") as fh:
+                    fh.write(b"x" * size)
+            items = deep_engine.scan_library_caches(root=tmp, limit=2, min_bytes=100)
+            self.assertEqual(len(items), 2)
+            self.assertEqual(items[0]["path"], os.path.join(tmp, "big"))
+            self.assertEqual(items[0]["location"], "libraryCaches")
+            self.assertTrue(items[0]["name"].startswith("Caches/"))
+            # 最小阈值过滤
+            only_big = deep_engine.scan_library_caches(root=tmp, limit=5, min_bytes=2000)
+            self.assertEqual([x["path"] for x in only_big], [os.path.join(tmp, "big")])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_extra_dirs_and_settings(self):
+        import deep_engine
+        import store
+        tmp = tempfile.mkdtemp()
+        try:
+            d1 = os.path.join(tmp, "proj")
+            os.makedirs(d1)
+            with open(os.path.join(d1, "a.txt"), "w", encoding="utf-8") as fh:
+                fh.write("hello")
+            missing = os.path.join(tmp, "not-exist")
+            link = os.path.join(tmp, "link")
+            os.symlink(d1, link)
+            items = deep_engine.scan_extra_dirs([d1, missing, link, "relative/path"])
+            self.assertEqual(len(items), 1)
+            self.assertEqual(items[0]["location"], "custom")
+            self.assertEqual(items[0]["path"], d1)
+            self.assertIn("includeLibraryCaches", store.DEFAULT_SETTINGS)
+            self.assertTrue(store.DEFAULT_SETTINGS["includeLibraryCaches"])
+            self.assertEqual(store.DEFAULT_SETTINGS["extraScanDirs"], [])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class TestUpdater(unittest.TestCase):
+    def test_version_compare(self):
+        import updater
+        self.assertTrue(updater.is_newer("0.6.0", "0.5.0"))
+        self.assertTrue(updater.is_newer("v0.10.0", "0.9.9"))
+        self.assertFalse(updater.is_newer("0.5.0", "0.5.0"))
+        self.assertFalse(updater.is_newer("0.5.0", "0.6.0"))
+        self.assertEqual(updater.parse_version("v1.2.3"), (1, 2, 3))
+
+    def test_check_from_local_release_api(self):
+        import updater
+        payload = {
+            "tag_name": "v0.6.0",
+            "html_url": "https://github.com/baikaylyn/DeepCleanGent/releases/tag/v0.6.0",
+            "published_at": "2026-12-17T12:00:00Z",
+            "body": "更新说明",
+            "assets": [{"name": "DeepCleanGent-0.6.0.dmg", "size": 123,
+                        "browser_download_url": "https://example.com/a.dmg"}],
+        }
+        body = json.dumps(payload).encode("utf-8")
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        srv = HTTPServer(("127.0.0.1", 0), H)
+        th = threading.Thread(target=srv.serve_forever, daemon=True)
+        th.start()
+        try:
+            url = "http://127.0.0.1:%d/releases/latest" % srv.server_address[1]
+            res = updater.check(force=True, current="0.5.0", url=url)
+            self.assertTrue(res["ok"])
+            self.assertTrue(res["hasUpdate"])
+            self.assertEqual(res["latestVersion"], "0.6.0")
+            self.assertEqual(res["assets"][0]["name"], "DeepCleanGent-0.6.0.dmg")
+            same = updater.check(force=True, current="0.6.0", url=url)
+            self.assertFalse(same["hasUpdate"])
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
 
 class TestAnalysisCache(unittest.TestCase):

@@ -26,6 +26,7 @@ import deep_engine  # noqa: E402
 import deep_analyze  # noqa: E402
 import runtime  # noqa: E402
 import candidates  # noqa: E402
+import updater  # noqa: E402
 
 WEB_DIR = os.path.join(HERE, "web")
 
@@ -68,6 +69,7 @@ class AppState:
             out = copy.deepcopy(self.state)
         out["knowledge"] = dict(self.kb.meta)
         out["knowledgeNotice"] = self.knowledge_notice
+        out["appVersion"] = updater.current_version()
         settings = self.settings
         mode = settings.get("modelMode") or "builtin"
         out["modelMode"] = mode
@@ -238,7 +240,7 @@ APP = None
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "DeepCleanGent/0.5"
+    server_version = "DeepCleanGent/0.6"
 
     def log_message(self, fmt, *args):
         # 静默常规访问日志，避免终端刷屏
@@ -308,6 +310,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path.startswith("/api/ping"):
             self._send_json({"ok": True, "app": "DeepCleanGent"})
+            return
+        if self.path.startswith("/api/update/check"):
+            query = parse_qs(urlparse(self.path).query)
+            force = (query.get("force") or ["0"])[0] in ("1", "true", "yes")
+            self._send_json(updater.check(force=force))
             return
         if self.path.startswith("/api/model/status"):
             self._send_json({"ok": True, "runtime": runtime.status()})
@@ -380,7 +387,8 @@ class Handler(BaseHTTPRequestHandler):
                     self._send_json({"ok": False, "error": str(exc)})
             elif path == "/api/settings":
                 allowed = ("manifestUrl", "modelMode", "builtinModel", "modelEndpoint",
-                           "modelName", "modelEnabled", "modelTimeout", "autoSyncKnowledge")
+                           "modelName", "modelEnabled", "modelTimeout", "autoSyncKnowledge",
+                           "includeLibraryCaches", "extraScanDirs")
                 old = dict(APP.settings)
                 new = dict(old)
                 for k in allowed:
@@ -396,6 +404,13 @@ class Handler(BaseHTTPRequestHandler):
                     new["builtinModel"] = runtime.DEFAULT_MODEL_KEY
                 new["modelEnabled"] = bool(new.get("modelEnabled"))
                 new["autoSyncKnowledge"] = bool(new.get("autoSyncKnowledge"))
+                new["includeLibraryCaches"] = bool(new.get("includeLibraryCaches"))
+                extra = new.get("extraScanDirs")
+                if isinstance(extra, str):
+                    extra = extra.splitlines()
+                if not isinstance(extra, list):
+                    extra = []
+                new["extraScanDirs"] = [str(x).strip() for x in extra if str(x).strip()]
                 try:
                     new["modelTimeout"] = max(5, min(300, int(new.get("modelTimeout") or 90)))
                 except (TypeError, ValueError):
@@ -456,6 +471,29 @@ class Handler(BaseHTTPRequestHandler):
                 store.ensure_support()
                 subprocess.Popen(["/usr/bin/open", store.SUPPORT])
                 self._send_json({"ok": True})
+            elif path == "/api/open-url":
+                target = str(body.get("url") or "").strip()
+                if not target.startswith("https://github.com/baikaylyn/DeepCleanGent/"):
+                    self._send_json({"ok": False, "error": "只允许打开 DeepCleanGent 的 GitHub 链接"})
+                    return
+                subprocess.Popen(["/usr/bin/open", target])
+                self._send_json({"ok": True})
+            elif path == "/api/pick-folder":
+                try:
+                    proc = subprocess.run(
+                        ["/usr/bin/osascript", "-e",
+                         'POSIX path of (choose folder with prompt "选择要纳入只读扫描的目录")'],
+                        capture_output=True, text=True, timeout=300,
+                    )
+                except subprocess.TimeoutExpired:
+                    self._send_json({"ok": False, "error": "选择目录超时"})
+                    return
+                chosen = (proc.stdout or "").strip()
+                if proc.returncode != 0 or not chosen:
+                    self._send_json({"ok": False, "error": "已取消选择"})
+                    return
+                chosen = os.path.normpath(chosen)
+                self._send_json({"ok": True, "path": chosen, "exists": os.path.isdir(chosen)})
             elif path == "/api/quit":
                 self._send_json({"ok": True})
 

@@ -28,6 +28,8 @@ GENERIC_TOKENS = {
     "tools", "tool", "app", "apps", "monitor", "backup", "backups", "home", "user",
     "users", "files", "file", "download", "downloads", "library", "support", "local",
     "state", "store", "storage", "session", "sessions", "history", "plugin", "plugins",
+    "apple", "google", "microsoft", "adobe", "amazon", "meta", "system", "mac", "macos",
+    "com", "org", "net", "inc", "ltd", "client", "helper", "agent", "daemon",
 }
 
 # 跨用户通用的知名软件数据目录约定（只作兜底，知识包/本机证据优先）

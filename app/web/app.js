@@ -17,6 +17,8 @@
     batchSummary: "",
     batchSummaryUntil: 0,
     batchWasRunning: false,
+    updateInfo: null,
+    updateChecked: false,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -67,6 +69,7 @@
     return items().filter((it) => {
       if (state.filter === "deep" && !it.needsDeep) return false;
       if (state.filter === "hidden" && it.location !== "homeHidden") return false;
+      if (state.filter === "caches" && it.location !== "libraryCaches") return false;
       if (!q) return true;
       return [it.name, it.path, it.kind, it.whatItIs].join(" ").toLowerCase().includes(q);
     });
@@ -118,6 +121,7 @@
     kbBadge.className = "badge" + (kb.synced ? " ok" : "");
     const noticeEl = $("knowledgeNoticeHint");
     if (noticeEl) noticeEl.textContent = d.knowledgeNotice || "知识包会在启动时后台自动检查更新。";
+    renderUpdateUI();
     $("statusText").textContent = d.status || "准备就绪";
     $("progressBar").style.width = Math.round((Number(d.progress || 0)) * 100) + "%";
     const total = items().reduce((a, it) => a + Number(it.sizeBytes || 0), 0);
@@ -196,7 +200,7 @@
         '<span class="dot' + dot + '"></span>' +
         '<div class="item-main">' +
           '<div class="item-name">' + esc(it.name) + '</div>' +
-          '<div class="item-kind">' + esc(it.kind || "未分类") + '</div>' +
+          '<div class="item-kind">' + esc((it.attributionHint && it.attributionHint.owner) ? it.attributionHint.owner : (it.kind || "未分类")) + '</div>' +
         '</div>' +
         '<div class="item-size">' + human(it.sizeBytes) + '</div>' +
       '</div>';
@@ -230,6 +234,21 @@
         ((m.matchReasons && m.matchReasons.length) ? '<div class="kb-reason">匹配依据：' + esc(m.matchReasons.join("；")) + '</div>' : '') +
       '</div>';
     }).join("") + '</div>';
+  }
+
+  function attributionHtml(it) {
+    const a = it.attributionHint || {};
+    if (!a.owner) {
+      return '<div class="card muted">暂时没有从本地线索里确定具体软件；可以把目录加入后交给本地模型进一步分析。</div>';
+    }
+    const conf = a.confidence || "medium";
+    const confCls = conf === "high" ? "good" : (conf === "low" ? "warn" : "accent");
+    return '<div class="attribution-card">' +
+      '<div class="analysis-title"><span>本地归属：' + esc(a.owner) + '</span>' +
+      '<span class="pill ' + confCls + '">' + esc(confidenceLabel(conf)) + '</span></div>' +
+      (a.purpose ? '<div class="attribution-purpose">' + esc(a.purpose) + '</div>' : '') +
+      (a.basis ? '<div class="kb-reason" style="margin-top:6px">判断依据：' + esc(a.basis) + '</div>' : '') +
+    '</div>';
   }
 
   function modelResultHtml(path) {
@@ -303,6 +322,10 @@
           '</div>' +
           (ev.length ? '<ul class="evidence-list">' + ev.slice(0, 14).map((x) => '<li>' + esc(x) + '</li>').join("") + '</ul>' : '') +
         '</div>' +
+      '</div>' +
+
+      '<div class="section"><h3>本地归属判断</h3>' +
+        attributionHtml(it) +
       '</div>' +
 
       '<div class="section"><h3>知识包匹配（' + shownMatches.length + '）</h3>' +
@@ -645,6 +668,9 @@
     $("modelTimeoutInput").value = s.modelTimeout || 90;
     $("modelEnabledInput").checked = !!s.modelEnabled;
     $("autoSyncKnowledgeInput").checked = s.autoSyncKnowledge !== false;
+    $("includeLibraryCachesInput").checked = s.includeLibraryCaches !== false;
+    $("extraScanDirsInput").value = (s.extraScanDirs || []).join("\n");
+    renderUpdateUI();
     $("knowledgeNoticeHint").textContent = (state.data && state.data.knowledgeNotice) || "知识包会在启动时后台自动检查更新。";
     $("modelKeyInput").value = "";
     $("modelKeyInput").placeholder = s.hasApiKey ? "已保存 Key（留空不修改）" : "本地服务通常不需要";
@@ -652,6 +678,75 @@
     $("settingsModal").classList.remove("hidden");
     startModelStatusPolling();
     await Promise.all([refreshModelStatus(), refreshCandidates()]);
+  }
+
+  function renderUpdateUI() {
+    const btn = $("updateBtn");
+    const hint = $("updateStatusHint");
+    const openBtn = $("openReleaseBtn");
+    const info = state.updateInfo;
+    const cur = (info && info.currentVersion) || (state.data && state.data.appVersion) || "";
+    if (btn) {
+      if (info && info.ok && info.hasUpdate) {
+        btn.textContent = "发现新版本 v" + info.latestVersion;
+        btn.classList.remove("hidden");
+      } else {
+        btn.classList.add("hidden");
+      }
+    }
+    if (!hint) return;
+    if (!info) {
+      hint.textContent = "当前版本 " + (cur || "读取中") + "；启动时会后台检查更新。";
+      if (openBtn) openBtn.classList.add("hidden");
+    } else if (info.ok) {
+      hint.textContent = info.hasUpdate
+        ? "当前版本 " + info.currentVersion + "，最新版本 " + info.latestVersion + "（" + (info.checkedAt || "") + "）"
+        : "当前已是最新版本 " + info.currentVersion + "（" + (info.checkedAt || "") + "）";
+      if (openBtn) openBtn.classList.toggle("hidden", !info.releaseUrl);
+    } else {
+      hint.textContent = info.error || "检查更新失败";
+      if (openBtn) openBtn.classList.add("hidden");
+    }
+  }
+
+  async function checkUpdate(manual) {
+    if (manual) {
+      const hint = $("updateStatusHint");
+      if (hint) hint.textContent = "正在检查更新…";
+    }
+    try {
+      const res = await api("/api/update/check" + (manual ? "?force=1" : ""));
+      state.updateInfo = res;
+      state.updateChecked = true;
+      renderUpdateUI();
+      if (manual) {
+        if (!res.ok) alert(res.error || "检查更新失败");
+        else if (res.hasUpdate) alert("发现新版本 v" + res.latestVersion + "（当前 " + res.currentVersion + "）");
+        else alert("当前已是最新版本 " + res.currentVersion);
+      }
+    } catch (e) {
+      state.updateInfo = { ok: false, error: "检查更新失败：" + e };
+      renderUpdateUI();
+      if (manual) alert("检查更新失败：" + e);
+    }
+  }
+
+  function openRelease() {
+    const url = (state.updateInfo && state.updateInfo.releaseUrl) ||
+      "https://github.com/baikaylyn/DeepCleanGent/releases/latest";
+    post("/api/open-url", { url: url });
+  }
+
+  async function pickFolder() {
+    const res = await post("/api/pick-folder", {});
+    if (!res.ok) {
+      if (res.error && res.error !== "已取消选择") alert(res.error);
+      return;
+    }
+    const input = $("extraScanDirsInput");
+    const lines = input.value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+    if (res.path && !lines.includes(res.path)) lines.push(res.path);
+    input.value = lines.join("\n");
   }
 
   async function saveSettings() {
@@ -663,6 +758,8 @@
       modelName: $("modelNameInput").value.trim(),
       modelEnabled: $("modelEnabledInput").checked,
       autoSyncKnowledge: $("autoSyncKnowledgeInput").checked,
+      includeLibraryCaches: $("includeLibraryCachesInput").checked,
+      extraScanDirs: $("extraScanDirsInput").value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean),
       modelTimeout: Number($("modelTimeoutInput").value || 90),
       modelApiKey: $("modelKeyInput").value,
     });
@@ -717,6 +814,10 @@
     state.modelTimer = null;
   });
   $("saveSettingsBtn").addEventListener("click", saveSettings);
+  $("pickFolderBtn").addEventListener("click", pickFolder);
+  $("updateBtn").addEventListener("click", openRelease);
+  $("checkUpdateBtn").addEventListener("click", () => checkUpdate(true));
+  $("openReleaseBtn").addEventListener("click", openRelease);
   $("openSupportBtn").addEventListener("click", () => post("/api/open-support", {}));
   $("searchInput").addEventListener("input", (e) => { state.query = e.target.value; renderList(true); });
   document.querySelectorAll(".tab").forEach((el) => {
@@ -731,6 +832,7 @@
   (async function init() {
     await refresh();
     if (state.data && !state.data.running && items().length === 0) startScan();
+    setTimeout(() => { if (!state.updateChecked) checkUpdate(false); }, 1200);
     setInterval(refresh, 900);
   })();
 })();

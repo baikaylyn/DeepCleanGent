@@ -25,6 +25,8 @@ DEFAULT_SETTINGS = {
     "modelEnabled": True,
     "modelTimeout": 90,
     "autoSyncKnowledge": True,
+    "includeLibraryCaches": True,
+    "extraScanDirs": [],
 }
 
 
@@ -45,6 +47,9 @@ def load_settings():
                     data[k] = raw[k]
     except (OSError, ValueError):
         pass
+    if not isinstance(data.get("extraScanDirs"), list):
+        data["extraScanDirs"] = []
+    data["extraScanDirs"] = [str(x).strip() for x in data["extraScanDirs"] if str(x).strip()]
     return data
 
 
@@ -54,6 +59,12 @@ def save_settings(settings):
     for k in DEFAULT_SETTINGS:
         if k in (settings or {}):
             data[k] = settings[k]
+    extra = data.get("extraScanDirs")
+    if isinstance(extra, str):
+        extra = extra.splitlines()
+    if not isinstance(extra, list):
+        extra = []
+    data["extraScanDirs"] = [str(x).strip() for x in extra if str(x).strip()]
     tmp = SETTINGS_PATH + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=2)

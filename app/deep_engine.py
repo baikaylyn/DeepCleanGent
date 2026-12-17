@@ -17,6 +17,8 @@ HIDDEN_SKIP = {
     ".DS_Store", ".CFUserTextEncoding", ".localized", ".Trash-1000",
 }
 HIDDEN_MIN_BYTES = 30 * 1024 * 1024
+CACHES_MIN_BYTES = 1 * 1024 * 1024
+CACHES_LIMIT = 20
 
 
 def _hidden_item(entry, size):
@@ -88,6 +90,107 @@ def scan_hidden_dirs(limit=40):
     return [_hidden_item(entry, size) for entry, size in out[:limit]]
 
 
+def _cache_item(entry, size, path, root=None):
+    root = root or os.path.join(HOME, "Library", "Caches")
+    rel = os.path.relpath(path, os.path.dirname(root))
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        mtime = 0
+    return {
+        "id": path,
+        "name": "Caches/" + entry,
+        "path": path,
+        "location": "libraryCaches",
+        "locationTitle": "Library/Caches 应用缓存",
+        "locationShort": "应用缓存",
+        "sizeBytes": size,
+        "mtime": mtime,
+        "risk": "caution",
+        "kind": "应用缓存目录",
+        "whatItIs": (
+            "这是 ~/Library/Caches 下的缓存目录「%s」，占用 %s。通常是应用或系统组件为加速访问"
+            "生成的临时数据，不属于用户文档。" % (entry, large._human(size))
+        ),
+        "whyLeft": (
+            "由对应应用在运行或更新时自动创建；部分缓存会被应用自动清理，"
+            "卸载应用后也可能继续残留。"
+        ),
+        "confidence": "low",
+        "relatedApp": "",
+        "evidence": ["%s · 目录汇总" % large._human(size), rel],
+    }
+
+
+def scan_library_caches(root=None, limit=CACHES_LIMIT, min_bytes=CACHES_MIN_BYTES):
+    """只读统计 ~/Library/Caches 顶层子目录，按体积取最大的若干项。"""
+    root = root or os.path.join(HOME, "Library", "Caches")
+    if not os.path.isdir(root) or os.path.islink(root):
+        return []
+    found = []
+    try:
+        with os.scandir(root) as it:
+            entries = [e for e in it if e.is_dir(follow_symlinks=False)]
+    except OSError:
+        return []
+    for e in entries:
+        try:
+            size = core.directory_size(e.path)
+        except Exception:  # noqa: BLE001
+            continue
+        if size >= min_bytes:
+            found.append((e.name, size, e.path))
+    found.sort(key=lambda x: -x[1])
+    return [_cache_item(name, size, path, root=root) for name, size, path in found[:limit]]
+
+
+def _extra_dir_item(path, size):
+    name = os.path.basename(path.rstrip(os.sep)) or path
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        mtime = 0
+    return {
+        "id": path,
+        "name": name,
+        "path": path,
+        "location": "custom",
+        "locationTitle": "自定义扫描目录",
+        "locationShort": "自选目录",
+        "sizeBytes": size,
+        "mtime": mtime,
+        "risk": "caution",
+        "kind": "自定义扫描目录",
+        "whatItIs": "用户指定纳入只读分析的目录「%s」，当前占用 %s。" % (name, large._human(size)),
+        "whyLeft": "由用户在设置里手动加入扫描范围；本软件只读取目录结构和名称线索，不会自动修改或删除。",
+        "confidence": "low",
+        "relatedApp": "",
+        "evidence": ["%s · 目录汇总" % large._human(size), path],
+    }
+
+
+def scan_extra_dirs(dirs):
+    """只读分析用户指定的绝对路径目录（跳过不存在、符号链接或非目录项）。"""
+    out = []
+    seen = set()
+    for raw in dirs or []:
+        if not isinstance(raw, str):
+            continue
+        path = os.path.expanduser(raw.strip())
+        if not path or not os.path.isabs(path):
+            continue
+        path = os.path.normpath(path)
+        if path in seen or os.path.islink(path) or not os.path.isdir(path):
+            continue
+        seen.add(path)
+        try:
+            size = core.directory_size(path)
+        except Exception:  # noqa: BLE001
+            size = 0
+        out.append(_extra_dir_item(path, size))
+    return out
+
+
 def enrich_with_knowledge(items, kb):
     try:
         apps = local_evidence.installed_apps()
@@ -142,6 +245,30 @@ def run_scan(manager, kb):
             if it.get("path") not in existing:
                 items.append(it)
                 existing.add(it.get("path"))
+
+        settings = getattr(manager, "settings", None) or {}
+        if settings.get("includeLibraryCaches", True):
+            manager.update_state(status="正在只读分析 Library/Caches 应用缓存…", progress=0.82)
+            try:
+                caches = scan_library_caches()
+            except Exception:  # noqa: BLE001
+                caches = []
+            for it in caches:
+                if it.get("path") not in existing:
+                    items.append(it)
+                    existing.add(it.get("path"))
+
+        extra_dirs = settings.get("extraScanDirs") or []
+        if extra_dirs:
+            manager.update_state(status="正在只读分析自定义目录…", progress=0.86)
+            try:
+                extra = scan_extra_dirs(extra_dirs)
+            except Exception:  # noqa: BLE001
+                extra = []
+            for it in extra:
+                if it.get("path") not in existing:
+                    items.append(it)
+                    existing.add(it.get("path"))
 
         manager.update_state(status="正在提取本地线索并匹配知识包…", progress=0.92)
         enrich_with_knowledge(items, kb)
