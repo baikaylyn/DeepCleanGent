@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -45,6 +46,15 @@ class AppState:
             "error": None,
         }
         self.scan_thread = None
+        self.analysis_results = {}
+        self.batch_items = []
+        self.batch_thread = None
+        self.batch = {
+            "running": False, "total": 0, "done": 0,
+            "succeeded": 0, "cached": 0, "failed": 0,
+            "current": "", "canceled": False,
+            "startedAt": None, "finishedAt": None,
+        }
 
     def update_state(self, **kwargs):
         with self.lock:
@@ -78,6 +88,7 @@ class AppState:
             out["candidateCount"] = candidates.count_candidates()
         except Exception:  # noqa: BLE001
             out["candidateCount"] = 0
+        out["batch"] = self.batch_snapshot()
         return out
 
     def public_settings(self):
@@ -104,12 +115,95 @@ class AppState:
                     return copy.deepcopy(it)
         return None
 
+    def remember_analysis(self, path, result):
+        if not path:
+            return
+        with self.lock:
+            self.analysis_results[path] = copy.deepcopy(result)
+
+    def get_analysis(self, item):
+        path = item.get("path") or ""
+        with self.lock:
+            cached = self.analysis_results.get(path)
+        if cached is not None:
+            return cached
+        return deep_analyze.peek_cached(item, self.kb, self.settings)
+
+    def batch_snapshot(self):
+        with self.lock:
+            return copy.deepcopy(self.batch)
+
+    def start_batch(self, force=False):
+        with self.lock:
+            if self.batch.get("running"):
+                return {"ok": True, "started": False, "message": "批量分析正在进行中",
+                        "batch": self.batch_snapshot()}
+            with self.lock:
+                unmatched = [
+                    copy.deepcopy(it)
+                    for it in (self.state.get("items") or [])
+                    if not (it.get("knowledgeMatches") or [])
+                ]
+            if not unmatched:
+                return {"ok": False, "error": "当前没有知识库未命中的条目"}
+            self.batch_items = unmatched
+            self.batch = {
+                "running": True, "total": len(unmatched), "done": 0,
+                "succeeded": 0, "cached": 0, "failed": 0,
+                "current": "", "canceled": False,
+                "startedAt": time.time(), "finishedAt": None,
+            }
+            self.batch_thread = threading.Thread(
+                target=self._run_batch, args=(bool(force),), daemon=True
+            )
+            self.batch_thread.start()
+            return {"ok": True, "started": True, "total": len(unmatched),
+                    "batch": self.batch_snapshot()}
+
+    def cancel_batch(self):
+        with self.lock:
+            if self.batch.get("running"):
+                self.batch["canceled"] = True
+            return {"ok": True, "batch": self.batch_snapshot()}
+
+    def _run_batch(self, force=False):
+        items = list(self.batch_items)
+        for item in items:
+            with self.lock:
+                if self.batch.get("canceled"):
+                    break
+                self.batch["current"] = item.get("name") or item.get("path") or ""
+            path = item.get("path") or ""
+            try:
+                res = deep_analyze.analyze(item, self.kb, self.settings, force=force)
+            except Exception as exc:  # noqa: BLE001
+                res = {
+                    "ok": False, "path": path, "name": item.get("name") or "",
+                    "matches": item.get("knowledgeMatches") or [], "model": None,
+                    "modelError": str(exc), "modelUsed": False,
+                }
+            self.remember_analysis(path, res)
+            with self.lock:
+                self.batch["done"] += 1
+                if res.get("modelUsed"):
+                    if res.get("cached"):
+                        self.batch["cached"] += 1
+                    else:
+                        self.batch["succeeded"] += 1
+                else:
+                    self.batch["failed"] += 1
+                self.batch["current"] = ""
+        with self.lock:
+            self.batch["running"] = False
+            self.batch["current"] = ""
+            self.batch["finishedAt"] = time.time()
+
 
 APP = None
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "DeepCleanGent/0.2"
+    server_version = "DeepCleanGent/0.4"
 
     def log_message(self, fmt, *args):
         # 静默常规访问日志，避免终端刷屏
@@ -187,6 +281,16 @@ class Handler(BaseHTTPRequestHandler):
             entries = candidates.list_candidates()
             self._send_json({"ok": True, "count": len(entries), "candidates": entries})
             return
+        if self.path.startswith("/api/analysis"):
+            query = parse_qs(urlparse(self.path).query)
+            path = (query.get("path") or [""])[0]
+            item = APP.find_item(path)
+            if item is None:
+                self._send_json({"ok": False, "error": "找不到这个条目", "found": False}, 404)
+                return
+            res = APP.get_analysis(item)
+            self._send_json({"ok": True, "found": res is not None, "result": res})
+            return
         if self.path.startswith("/api/"):
             self._send_json({"ok": False, "error": "未知接口"}, 404)
             return
@@ -213,8 +317,14 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(item, dict):
                     self._send_json({"ok": False, "error": "找不到这个条目，请重新扫描"}, 404)
                     return
-                res = deep_analyze.analyze(item, APP.kb, APP.settings)
+                res = deep_analyze.analyze(item, APP.kb, APP.settings, force=bool(body.get("force")))
+                APP.remember_analysis(item.get("path") or "", res)
                 self._send_json(res)
+            elif path == "/api/analyze/batch":
+                res = APP.start_batch(force=bool(body.get("force")))
+                self._send_json(res)
+            elif path == "/api/analyze/cancel":
+                self._send_json(APP.cancel_batch())
             elif path == "/api/knowledge/sync":
                 url = (body.get("manifestUrl") or APP.settings.get("manifestUrl") or "").strip()
                 if not url:
@@ -256,6 +366,30 @@ class Handler(BaseHTTPRequestHandler):
                     res = candidates.export_pack()
                     self._send_json({"ok": True, "count": res["count"],
                                      "path": res["path"], "version": res["version"]})
+                except Exception as exc:  # noqa: BLE001
+                    self._send_json({"ok": False, "error": str(exc)})
+            elif path == "/api/knowledge/candidates/update":
+                try:
+                    cid = str(body.get("id") or "")
+                    entry = candidates.update_candidate(cid, body)
+                    self._send_json({"ok": True, "candidate": entry,
+                                     "count": candidates.count_candidates()})
+                except Exception as exc:  # noqa: BLE001
+                    self._send_json({"ok": False, "error": str(exc)})
+            elif path == "/api/knowledge/candidates/delete":
+                try:
+                    cid = str(body.get("id") or "")
+                    count = candidates.delete_candidate(cid)
+                    self._send_json({"ok": True, "count": count})
+                except Exception as exc:  # noqa: BLE001
+                    self._send_json({"ok": False, "error": str(exc)})
+            elif path == "/api/knowledge/candidates/merge":
+                try:
+                    cid = str(body.get("id") or "")
+                    patch = {k: body.get(k) for k in candidates.EDITABLE_FIELDS if k in body}
+                    res = candidates.merge_candidate(cid, APP.kb, patch)
+                    self._send_json({"ok": True, "entry": res["entry"],
+                                     "count": res["count"]})
                 except Exception as exc:  # noqa: BLE001
                     self._send_json({"ok": False, "error": str(exc)})
             elif path == "/api/model/prepare":

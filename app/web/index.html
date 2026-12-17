@@ -20,6 +20,7 @@
       <span id="modelBadge" class="badge">模型：检测中</span>
       <span id="kbBadge" class="badge">知识包：读取中</span>
       <button id="syncBtn" class="btn ghost">同步知识包</button>
+      <button id="batchBtn" class="btn ghost">批量分析未命中</button>
       <button id="scanBtn" class="btn primary">重新扫描</button>
       <button id="settingsBtn" class="btn ghost">设置</button>
     </div>
@@ -29,6 +30,11 @@
     <div id="statusText" class="status-text">准备就绪</div>
     <div class="progress"><div id="progressBar" class="progress-bar"></div></div>
     <div id="statsText" class="stats"></div>
+  </section>
+  <section id="batchBar" class="batch-bar hidden">
+    <span id="batchText" class="batch-text"></span>
+    <div class="progress"><div id="batchProgressBar" class="progress-bar"></div></div>
+    <button id="batchCancelBtn" class="btn small ghost">取消</button>
   </section>
 
   <main class="main">
@@ -68,7 +74,10 @@
       <input id="manifestUrlInput" class="input" placeholder="https://github.com/…/manifest.json">
       <div class="candidate-row">
         <span id="candidateCountHint" class="hint">候选知识：读取中…</span>
-        <button id="exportCandidatesBtn" class="btn ghost small">导出候选知识包</button>
+        <span class="candidate-row-actions">
+          <button id="manageCandidatesBtn" class="btn ghost small">管理候选</button>
+          <button id="exportCandidatesBtn" class="btn ghost small">导出候选知识包</button>
+        </span>
       </div>
 
       <h3>本地小模型</h3>
@@ -127,6 +136,21 @@
     </div>
   </div>
 </div>
+<div id="candidateModal" class="modal hidden">
+  <div class="modal-card candidate-modal-card">
+    <div class="modal-head">
+      <h2>候选知识管理</h2>
+      <button id="closeCandidates" class="icon-btn">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="hint">这些是本地模型解释过、但知识库尚未命中的目录。可以修改内容后「保存修改」，或「合并到本地知识库」让本机之后直接命中；确认无误后也可以导出 JSON 合并进 GitHub 知识包仓库。</p>
+      <div id="candidateList" class="candidate-list">
+        <div class="empty">正在读取候选…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="/app.js"></script>
 </body>
 </html>

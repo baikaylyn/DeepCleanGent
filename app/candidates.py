@@ -142,3 +142,99 @@ def export_pack(dest_dir=None):
     }
     _write(path, pack)
     return {"path": path, "count": len(entries), "version": pack["version"]}
+
+EDITABLE_FIELDS = ("title", "owner", "purpose", "whyLeft", "deleteImpact", "confidence")
+
+
+def _save_entries(entries, path=None):
+    path = path or CANDIDATES_PATH
+    doc = {
+        "version": 1,
+        "updatedAt": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "entries": entries,
+    }
+    _write(path, doc)
+    return doc
+
+
+def _find_entry(cid):
+    doc = _read(CANDIDATES_PATH)
+    entries = doc.get("entries") if isinstance(doc.get("entries"), list) else []
+    for idx, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            continue
+        if (entry.get("id") or entry.get("title")) == cid:
+            return entries, idx, entry
+    return entries, -1, None
+
+
+def update_candidate(cid, patch):
+    """修改一条候选知识并保存；返回更新后的条目。"""
+    if not isinstance(patch, dict):
+        patch = {}
+    entries, idx, entry = _find_entry(str(cid or ""))
+    if entry is None:
+        raise RuntimeError("候选知识不存在：%s" % cid)
+    updated = dict(entry)
+    for key in EDITABLE_FIELDS:
+        if key in patch and patch[key] is not None:
+            updated[key] = str(patch[key]).strip()
+    if updated.get("confidence") not in ("high", "medium", "low"):
+        updated["confidence"] = "medium"
+    if not updated.get("title"):
+        updated["title"] = updated.get("owner") or "未命名目录"
+    if not updated.get("owner"):
+        updated["owner"] = "无法确定"
+    updated["updatedAt"] = time.strftime("%Y-%m-%d")
+    entries[idx] = updated
+    try:
+        _save_entries(entries)
+    except OSError:
+        pass
+    return updated
+
+
+def delete_candidate(cid):
+    """删除一条候选知识；返回删除后的剩余数量。"""
+    entries, idx, entry = _find_entry(str(cid or ""))
+    if entry is None:
+        raise RuntimeError("候选知识不存在：%s" % cid)
+    entries.pop(idx)
+    try:
+        _save_entries(entries)
+    except OSError:
+        pass
+    return len(entries)
+
+
+def merge_candidate(cid, kb=None, patch=None):
+    """把候选（可同时应用编辑）合并进本机知识库并移出候选列表。"""
+    if isinstance(patch, dict) and any(k in patch for k in EDITABLE_FIELDS):
+        update_candidate(cid, patch)
+    entries, idx, entry = _find_entry(str(cid or ""))
+    if entry is None:
+        raise RuntimeError("候选知识不存在：%s" % cid)
+    import knowledge as knowledge_mod
+    kb = kb or knowledge_mod.KnowledgeBase()
+    kentry = {
+        "id": entry.get("id") or ("candidate-" + _slug(entry.get("title"))),
+        "title": entry.get("title") or entry.get("owner") or "未命名条目",
+        "owner": entry.get("owner") or "无法确定",
+        "purpose": entry.get("purpose") or "",
+        "whyLeft": entry.get("whyLeft") or "",
+        "deleteImpact": entry.get("deleteImpact") or "",
+        "confidence": entry.get("confidence") if entry.get("confidence") in ("high", "medium", "low") else "medium",
+        "dirNames": entry.get("dirNames") or [],
+        "bundleIds": entry.get("bundleIds") or [],
+        "pathContains": entry.get("pathContains") or [],
+        "keywords": entry.get("keywords") or [],
+        "source": "local-candidate",
+        "updatedAt": time.strftime("%Y-%m-%d"),
+    }
+    merged = kb.add_local_entry(kentry)
+    entries.pop(idx)
+    try:
+        _save_entries(entries)
+    except OSError:
+        pass
+    return {"entry": merged, "count": len(entries)}

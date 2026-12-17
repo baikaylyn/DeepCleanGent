@@ -179,3 +179,89 @@ class TestCandidates(unittest.TestCase):
         finally:
             candidates.CANDIDATES_PATH = old
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+class TestCandidatesManage(unittest.TestCase):
+    def test_update_delete_merge_local(self):
+        import candidates
+        import knowledge as knowledge_mod
+        tmp = tempfile.mkdtemp()
+        old_cand = candidates.CANDIDATES_PATH
+        old_kdir = knowledge_mod.KNOWLEDGE_DIR
+        old_synced = knowledge_mod.SYNCED_PATH
+        old_meta = knowledge_mod.META_PATH
+        old_bundled = knowledge_mod.BUNDLED_PATH
+        try:
+            candidates.CANDIDATES_PATH = os.path.join(tmp, "candidates.json")
+            knowledge_mod.KNOWLEDGE_DIR = os.path.join(tmp, "knowledge")
+            knowledge_mod.SYNCED_PATH = os.path.join(tmp, "knowledge", "knowledge.json")
+            knowledge_mod.META_PATH = os.path.join(tmp, "knowledge", "meta.json")
+            item = {"name": "DemoAppCache", "path": "/Users/demo/Library/Application Support/DemoAppCache"}
+            candidates.record_candidate(item, {"owner": "DemoApp", "purpose": "缓存", "confidence": "medium"})
+            cid = candidates.list_candidates()[0]["id"]
+            updated = candidates.update_candidate(cid, {"owner": "DemoApp 桌面版", "confidence": "high"})
+            self.assertEqual(updated["owner"], "DemoApp 桌面版")
+            self.assertEqual(updated["confidence"], "high")
+            kb = knowledge_mod.KnowledgeBase()
+            merged = candidates.merge_candidate(cid, kb)
+            self.assertEqual(merged["count"], 0)
+            hits = kb.lookup("DemoAppCache", item["path"])
+            self.assertTrue(hits)
+            self.assertEqual(hits[0]["owner"], "DemoApp 桌面版")
+            self.assertTrue(os.path.exists(os.path.join(knowledge_mod.KNOWLEDGE_DIR, "local.json")))
+            # 删除候选
+            candidates.record_candidate({"name": "OtherCache", "path": "/tmp/OtherCache"}, {"owner": "Other"})
+            oid = candidates.list_candidates()[0]["id"]
+            self.assertEqual(candidates.delete_candidate(oid), 0)
+        finally:
+            candidates.CANDIDATES_PATH = old_cand
+            knowledge_mod.KNOWLEDGE_DIR = old_kdir
+            knowledge_mod.SYNCED_PATH = old_synced
+            knowledge_mod.META_PATH = old_meta
+            knowledge_mod.BUNDLED_PATH = old_bundled
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class TestAnalysisCache(unittest.TestCase):
+    def test_second_call_uses_cache_and_force_refreshes(self):
+        import analysis_cache
+        import deep_analyze
+        import knowledge as knowledge_mod
+        import model as model_mod
+        from unittest import mock
+        tmp = tempfile.mkdtemp()
+        old_cache = analysis_cache.CACHE_PATH
+        old_cand = None
+        try:
+            import candidates
+            old_cand = candidates.CANDIDATES_PATH
+            candidates.CANDIDATES_PATH = os.path.join(tmp, "candidates.json")
+            analysis_cache.CACHE_PATH = os.path.join(tmp, "analysis-cache.json")
+            item = {"name": "CacheProbe", "path": "/tmp/CacheProbe", "sizeBytes": 100, "mtime": 1,
+                    "kind": "隐藏目录（占用）", "whatItIs": "未知"}
+            settings = {"modelEnabled": True, "modelMode": "external",
+                        "modelEndpoint": "http://127.0.0.1:9/v1/chat/completions", "modelName": "test-model"}
+            fake = {"owner": "TestApp", "purpose": "测试", "whyLeft": "", "deleteImpact": "可删",
+                    "confidence": "high", "basis": ["名称匹配"], "needsMoreEvidence": False}
+            kb = knowledge_mod.KnowledgeBase()
+            with mock.patch.object(model_mod, "analyze_item", return_value=fake) as m:
+                r1 = deep_analyze.analyze(item, kb, settings)
+                self.assertTrue(r1["modelUsed"])
+                self.assertFalse(r1.get("cached", False))
+                self.assertEqual(m.call_count, 1)
+                r2 = deep_analyze.analyze(item, kb, settings)
+                self.assertTrue(r2["modelUsed"])
+                self.assertTrue(r2.get("cached"))
+                self.assertEqual(m.call_count, 1)
+                peek = deep_analyze.peek_cached(item, kb, settings)
+                self.assertIsNotNone(peek)
+                self.assertEqual(peek["model"]["owner"], "TestApp")
+                r3 = deep_analyze.analyze(item, kb, settings, force=True)
+                self.assertFalse(r3.get("cached", False))
+                self.assertEqual(m.call_count, 2)
+        finally:
+            analysis_cache.CACHE_PATH = old_cache
+            if old_cand is not None:
+                import candidates
+                candidates.CANDIDATES_PATH = old_cand
+            shutil.rmtree(tmp, ignore_errors=True)

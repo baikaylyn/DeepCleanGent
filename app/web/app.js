@@ -12,6 +12,11 @@
     scanning: false,
     modelStatus: null,
     modelTimer: null,
+    candidates: [],
+    candidateModalOpen: false,
+    batchSummary: "",
+    batchSummaryUntil: 0,
+    batchWasRunning: false,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -118,6 +123,57 @@
     $("statsText").textContent = items().length + " 项 · " + human(total) + " · " + deep + " 项需深度分析";
     $("scanBtn").disabled = !!d.running;
     $("scanBtn").textContent = d.running ? "扫描中…" : "重新扫描";
+    const batch = d.batch || {};
+    const unmatched = items().filter((it) => !(it.knowledgeMatches && it.knowledgeMatches.length)).length;
+    const batchBtn = $("batchBtn");
+    if (batchBtn) {
+      batchBtn.textContent = batch.running ? "批量分析中…" : ("批量分析未命中（" + unmatched + "）");
+      batchBtn.disabled = !!batch.running || !!d.running || unmatched === 0 || !d.modelEnabled;
+      batchBtn.title = !d.modelEnabled ? "请先在设置中启用本地模型" : (unmatched === 0 ? "所有条目都已命中知识库" : "逐个用本地模型分析知识库未命中的条目，并缓存结果");
+    }
+  }
+
+  function renderBatchBar() {
+    const bar = $("batchBar");
+    if (!bar) return;
+    const d = state.data || {};
+    const b = d.batch || {};
+    const running = !!b.running;
+    if (running) {
+      bar.classList.remove("hidden");
+      $("batchCancelBtn").classList.remove("hidden");
+      const done = Number(b.done || 0);
+      const total = Number(b.total || 0);
+      const pct = total > 0 ? Math.round(done * 100 / total) : 0;
+      const parts = ["批量分析 " + done + "/" + total + (b.current ? "：" + b.current : "")];
+      parts.push("成功 " + Number(b.succeeded || 0) + " · 缓存 " + Number(b.cached || 0) + " · 失败 " + Number(b.failed || 0));
+      $("batchText").textContent = parts.join(" · ");
+      $("batchText").title = parts.join(" · ");
+      $("batchProgressBar").style.width = pct + "%";
+      $("batchCancelBtn").textContent = b.canceled ? "取消中…" : "取消";
+      $("batchCancelBtn").disabled = !!b.canceled;
+      state.batchWasRunning = true;
+      return;
+    }
+    if (state.batchWasRunning) {
+      state.batchWasRunning = false;
+      state.batchSummary = "批量分析完成：共 " + Number(b.total || 0) + " 项，模型新分析 " +
+        Number(b.succeeded || 0) + "，缓存复用 " + Number(b.cached || 0) + "，失败 " + Number(b.failed || 0) +
+        (b.canceled ? "（已取消）" : "");
+      state.batchSummaryUntil = Date.now() + 8000;
+      if (state.selectedPath) loadAnalysis(state.selectedPath, true);
+      refreshCandidates();
+    }
+    if (state.batchSummary && Date.now() < state.batchSummaryUntil) {
+      bar.classList.remove("hidden");
+      $("batchText").textContent = state.batchSummary;
+      $("batchText").title = state.batchSummary;
+      $("batchProgressBar").style.width = "100%";
+      $("batchCancelBtn").classList.add("hidden");
+      return;
+    }
+    $("batchCancelBtn").classList.remove("hidden");
+    bar.classList.add("hidden");
   }
 
   function renderList(force) {
@@ -149,6 +205,7 @@
         state.selectedPath = el.getAttribute("data-path");
         renderList(true);
         renderDetail();
+        if (state.selectedPath && !state.analysis[state.selectedPath]) loadAnalysis(state.selectedPath);
       });
     });
   }
@@ -183,7 +240,8 @@
     if (a.modelUsed && a.model) {
       const m = a.model;
       html += '<div class="card analysis-card">' +
-        '<div class="analysis-title"><span>本地模型判断</span><span class="pill ' +
+        '<div class="analysis-title"><span>本地模型判断' +
+          (a.cached ? ' <span class="pill">来自缓存</span>' : '') + '</span><span class="pill ' +
           (m.confidence === "high" ? "good" : (m.confidence === "low" ? "warn" : "accent")) + '">' +
           esc(confidenceLabel(m.confidence)) + '</span></div>' +
         '<div class="kv">' +
@@ -194,6 +252,7 @@
         '</div>' +
         (m.basis && m.basis.length ? '<div class="kb-reason" style="margin-top:9px">判断依据：' + esc(m.basis.join("；")) + '</div>' : '') +
         (m.needsMoreEvidence ? '<div class="kb-reason" style="margin-top:6px">模型认为证据还不够，建议保留并人工确认。</div>' : '') +
+        (a.cached ? '<div class="kb-reason" style="margin-top:6px">结果来自本地缓存' + (a.cachedAt ? '（' + esc(a.cachedAt) + '）' : '') + '，没有重复调用模型；点「重新让模型分析」可刷新。</div>' : '') +
       '</div>';
     }
     if (a.candidateSaved) {
@@ -254,24 +313,26 @@
           '<button class="btn primary" id="analyzeBtn"' + (state.analyzing[it.path] ? ' disabled' : '') + '>' +
             (state.analyzing[it.path] ? "分析中…" : (cache ? "重新让模型分析" : "用本地模型分析")) +
           '</button>' +
-          '<span class="hint">当前模型：' + esc((state.data && state.data.modelDisplay) || "未配置") + '</span>' +
+          '<span class="hint">当前模型：' + esc((state.data && state.data.modelDisplay) || "未配置") +
+            (cache && cache.cached ? " · 已有缓存结果，可重新分析刷新" : "") + '</span>' +
         '</div>' +
         modelResultHtml(it.path) +
       '</div>';
 
     box.innerHTML = html;
     $("revealBtn").addEventListener("click", () => { post("/api/reveal", { path: it.path }); });
-    $("analyzeBtn").addEventListener("click", () => runAnalyze(it));
+    $("analyzeBtn").addEventListener("click", () => runAnalyze(it, !!cache));
   }
 
-  async function runAnalyze(it) {
+  async function runAnalyze(it, force) {
     const path = it.path;
     if (state.analyzing[path]) return;
     state.analyzing[path] = true;
     renderDetail();
     try {
-      const res = await post("/api/analyze", { path: path });
+      const res = await post("/api/analyze", { path: path, force: !!force });
       state.analysis[path] = res;
+      refresh();
     } catch (e) {
       state.analysis[path] = { ok: false, matches: it.knowledgeMatches || [], model: null, modelError: String(e) };
     } finally {
@@ -280,11 +341,43 @@
     }
   }
 
+  async function loadAnalysis(path, forceRender) {
+    if (!path) return;
+    try {
+      const res = await api("/api/analysis?path=" + encodeURIComponent(path));
+      if (res.ok && res.found && res.result) {
+        if (forceRender || !state.analysis[path] || res.result.cached || !state.analysis[path].model) {
+          state.analysis[path] = res.result;
+        }
+        if (forceRender || state.selectedPath === path) renderDetail();
+      }
+    } catch (e) { /* 忽略：缓存读取失败不影响手动分析 */ }
+  }
+
+  async function startBatchAnalyze() {
+    const res = await post("/api/analyze/batch", {});
+    if (!res.ok) {
+      alert(res.error || "无法开始批量分析");
+      return;
+    }
+    if (res.started) {
+      state.batchSummary = "";
+      state.batchWasRunning = true;
+    }
+    refresh();
+  }
+
+  async function cancelBatchAnalyze() {
+    await post("/api/analyze/cancel", {});
+    refresh();
+  }
+
   async function refresh() {
     let d;
     try { d = await api("/api/state"); } catch (e) { return; }
     state.data = d;
     renderTop();
+    renderBatchBar();
     renderList(false);
     if (state.selectedPath) {
       if (!items().some((it) => it.path === state.selectedPath)) state.selectedPath = null;
@@ -404,10 +497,12 @@
   async function refreshCandidates() {
     const res = await api("/api/knowledge/candidates");
     const n = Number(res.count || 0);
+    state.candidates = res.candidates || state.candidates || [];
     $("candidateCountHint").textContent = n > 0
       ? "已自动收集 " + n + " 条模型候选（知识库未命中的目录）"
-      : "暂无候选：对知识库未命中的目录点「用本地模型分析」后会自动收集";
+      : "暂无候选：对知识库未命中的目录点「用本地模型分析」或「批量分析未命中」后会自动收集";
     $("exportCandidatesBtn").disabled = n <= 0;
+    $("manageCandidatesBtn").disabled = n <= 0;
   }
 
   async function exportCandidates() {
@@ -418,6 +513,122 @@
     } else {
       alert("导出失败：" + (res.error || "未知错误"));
     }
+  }
+
+  function candidateCardHtml(c) {
+    const id = esc(c.id || "");
+    const opts = [["high", "高置信度"], ["medium", "中置信度"], ["low", "低置信度"]].map(([v, label]) =>
+      '<option value="' + v + '"' + ((c.confidence || "medium") === v ? " selected" : "") + '>' + label + '</option>').join("");
+    return '<div class="candidate-card" data-id="' + id + '" data-path="' + esc(c.candidatePath || "") + '">' +
+      '<div class="candidate-head"><strong>' + esc(c.title || c.owner || "未命名目录") + '</strong>' +
+        '<span class="pill ' + (c.confidence === "high" ? "good" : (c.confidence === "low" ? "warn" : "accent")) + '">' +
+        esc(confidenceLabel(c.confidence)) + '</span></div>' +
+      '<div class="candidate-path">' + esc(c.candidatePath || "") + '</div>' +
+      '<div class="candidate-grid">' +
+        '<div><label>标题</label><input data-field="title" value="' + esc(c.title || "") + '"></div>' +
+        '<div><label>归属</label><input data-field="owner" value="' + esc(c.owner || "") + '"></div>' +
+        '<div class="full"><label>用途（是什么）</label><textarea data-field="purpose">' + esc(c.purpose || "") + '</textarea></div>' +
+        '<div class="full"><label>为什么留着</label><textarea data-field="whyLeft">' + esc(c.whyLeft || "") + '</textarea></div>' +
+        '<div class="full"><label>删除影响</label><textarea data-field="deleteImpact">' + esc(c.deleteImpact || "") + '</textarea></div>' +
+      '</div>' +
+      '<div class="candidate-actions">' +
+        '<label style="margin:0;display:flex;align-items:center;gap:6px;color:var(--muted);font-size:11px">置信度' +
+          '<select data-field="confidence">' + opts + '</select></label>' +
+        '<button class="btn small ghost" data-act="save">保存修改</button>' +
+        '<button class="btn small primary" data-act="merge">合并到本地知识库</button>' +
+        '<button class="btn small ghost danger" data-act="delete">删除</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function candidatePatchFromCard(card) {
+    const val = (field) => {
+      const el = card.querySelector('[data-field="' + field + '"]');
+      return el ? el.value : "";
+    };
+    return {
+      title: val("title").trim(),
+      owner: val("owner").trim(),
+      purpose: val("purpose").trim(),
+      whyLeft: val("whyLeft").trim(),
+      deleteImpact: val("deleteImpact").trim(),
+      confidence: val("confidence"),
+    };
+  }
+
+  function renderCandidates() {
+    const box = $("candidateList");
+    if (!box) return;
+    if (!state.candidates.length) {
+      box.innerHTML = '<div class="empty">暂无候选知识：先对知识库未命中的目录用本地模型分析，或在批量分析后回来查看。</div>';
+      return;
+    }
+    box.innerHTML = state.candidates.map(candidateCardHtml).join("");
+    box.querySelectorAll(".candidate-card").forEach((card) => {
+      const cid = card.getAttribute("data-id");
+      card.querySelectorAll("button[data-act]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const act = btn.getAttribute("data-act");
+          const patch = candidatePatchFromCard(card);
+          if (act === "delete") {
+            if (!confirm("确定删除这条候选知识？")) return;
+            btn.disabled = true;
+            const res = await post("/api/knowledge/candidates/delete", { id: cid });
+            if (!res.ok) alert("删除失败：" + (res.error || "未知错误"));
+            await loadCandidates();
+            refreshCandidates();
+            refresh();
+            return;
+          }
+          if (act === "merge") {
+            if (!confirm("把这条候选合并到本机知识库？合并后本机之后会直接命中，并把这条移出候选列表。")) return;
+            btn.disabled = true;
+            btn.textContent = "合并中…";
+            const res = await post("/api/knowledge/candidates/merge", Object.assign({ id: cid }, patch));
+            if (res.ok) {
+              alert("已合并到本机知识库：" + ((res.entry && res.entry.title) || ""));
+            } else {
+              alert("合并失败：" + (res.error || "未知错误"));
+              btn.disabled = false;
+              btn.textContent = "合并到本地知识库";
+            }
+            await loadCandidates();
+            refreshCandidates();
+            refresh();
+            return;
+          }
+          if (act === "save") {
+            btn.disabled = true;
+            const res = await post("/api/knowledge/candidates/update", Object.assign({ id: cid }, patch));
+            btn.disabled = false;
+            if (res.ok) {
+              btn.textContent = "已保存";
+              setTimeout(() => { btn.textContent = "保存修改"; }, 1200);
+            } else {
+              alert("保存失败：" + (res.error || "未知错误"));
+            }
+          }
+        });
+      });
+    });
+  }
+
+  async function loadCandidates() {
+    const res = await api("/api/knowledge/candidates");
+    state.candidates = (res && res.candidates) || [];
+    renderCandidates();
+  }
+
+  async function openCandidates() {
+    $("candidateModal").classList.remove("hidden");
+    state.candidateModalOpen = true;
+    $("candidateList").innerHTML = '<div class="empty">正在读取候选…</div>';
+    await loadCandidates();
+  }
+
+  function closeCandidates() {
+    $("candidateModal").classList.add("hidden");
+    state.candidateModalOpen = false;
   }
 
   async function openSettings() {
@@ -483,6 +694,10 @@
 
   $("scanBtn").addEventListener("click", startScan);
   $("syncBtn").addEventListener("click", syncKnowledge);
+  $("batchBtn").addEventListener("click", startBatchAnalyze);
+  $("batchCancelBtn").addEventListener("click", cancelBatchAnalyze);
+  $("manageCandidatesBtn").addEventListener("click", openCandidates);
+  $("closeCandidates").addEventListener("click", closeCandidates);
   $("settingsBtn").addEventListener("click", openSettings);
   $("modelBadge").addEventListener("click", openSettings);
   $("modelModeBuiltin").addEventListener("change", applyModelModeUI);

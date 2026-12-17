@@ -32,6 +32,10 @@ META_PATH = os.path.join(KNOWLEDGE_DIR, "meta.json")
 MAX_DOWNLOAD = 16 * 1024 * 1024
 
 
+def local_path():
+    return os.path.join(KNOWLEDGE_DIR, "local.json")
+
+
 def _read_json(path):
     try:
         with open(path, "r", encoding="utf-8") as fh:
@@ -55,6 +59,7 @@ def _normalize_entries(data):
             "title": str(item.get("title") or ""),
             "owner": str(item.get("owner") or ""),
             "purpose": str(item.get("purpose") or ""),
+            "whyLeft": str(item.get("whyLeft") or ""),
             "deleteImpact": str(item.get("deleteImpact") or ""),
             "confidence": str(item.get("confidence") or "medium"),
             "source": str(item.get("source") or ""),
@@ -79,13 +84,18 @@ class KnowledgeBase:
 
     def reload(self):
         bundled = _read_json(BUNDLED_PATH) or {}
+        local = _read_json(local_path()) or {}
         synced = _read_json(SYNCED_PATH) or {}
         merged = {}
         for entry in _normalize_entries(bundled):
             merged[entry["id"] or entry["title"]] = entry
+        for entry in _normalize_entries(local):
+            key = entry["id"] or entry["title"]
+            # 本机候选合并条目覆盖内置条目
+            merged[key] = entry
         for entry in _normalize_entries(synced):
             key = entry["id"] or entry["title"]
-            # GitHub 知识包优先于内置条目（同 id 覆盖）
+            # GitHub 知识包优先于内置与本机条目（同 id 覆盖）
             merged[key] = entry
         self.entries = list(merged.values())
         meta = _read_json(META_PATH) or {}
@@ -97,9 +107,46 @@ class KnowledgeBase:
         synced_entries = _normalize_entries(synced)
         meta["entryCount"] = len(self.entries)
         meta["syncedEntryCount"] = len(synced_entries)
+        meta["localEntryCount"] = len(_normalize_entries(local))
         meta["synced"] = bool(synced)
         self.meta = meta
         return self.meta
+
+    def add_local_entry(self, entry):
+        """把审核通过的候选知识写入本机 local.json 并立即生效。"""
+        if not isinstance(entry, dict):
+            raise RuntimeError("知识条目格式不对")
+        path = local_path()
+        os.makedirs(KNOWLEDGE_DIR, exist_ok=True)
+        doc = _read_json(path) or {}
+        entries = doc.get("entries") if isinstance(doc.get("entries"), list) else []
+        normalized = _normalize_entries({"entries": [entry]})
+        if not normalized:
+            raise RuntimeError("知识条目缺少标题或归属")
+        item = normalized[0]
+        key = item["id"] or item["title"]
+        replaced = False
+        for i, old in enumerate(entries):
+            if not isinstance(old, dict):
+                continue
+            old_key = str(old.get("id") or old.get("title") or "")
+            if old_key == key:
+                entries[i] = item
+                replaced = True
+                break
+        if not replaced:
+            entries.append(item)
+        doc = {
+            "version": "local-%s" % time.strftime("%Y.%m.%d"),
+            "updatedAt": time.strftime("%Y-%m-%d"),
+            "entries": entries,
+        }
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(doc, fh, ensure_ascii=False, indent=2)
+        os.replace(tmp, path)
+        self.reload()
+        return item
 
     def lookup(self, name, path, kind="", what="", limit=3):
         low_path = (path or "").replace(os.sep, "/").lower()
