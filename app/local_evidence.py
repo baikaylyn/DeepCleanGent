@@ -23,8 +23,13 @@ CONFIG_NAMES = (
     "config.toml", "config.json", "config.yaml", "config.yml",
     "settings.json", "package.json", "manifest.json", "installed-plugins.json",
 )
+METADATA_NAMES = (
+    "package.json", "pyproject.toml", "Cargo.toml", "go.mod", "composer.json",
+)
 MAX_DIR_ENTRIES = 14
 MAX_CONFIG_FILES = 3
+MAX_METADATA_FILES = 3
+MAX_METADATA_DIRS = 12
 MAX_SNIPPET = 240
 GENERIC_TOKENS = {
     "cache", "data", "temp", "tmp", "logs", "log", "config", "service", "services",
@@ -91,6 +96,51 @@ KNOWN_DIR_CONVENTIONS = {
     ".ollama": ("Ollama", "Ollama 本地大模型运行时的模型与配置目录。"),
     ".minimax": ("MiniMax（MiniMax Agent / Mavis）", "MiniMax 桌面 Agent（名为 Mavis 的运行时）的本地配置、技能、会话与插件数据目录。"),
     ".wxapplet": ("微信小程序运行时（WeChat / XWeb）", "微信内置小程序运行时（XWeb / MMKV 存储）的本地缓存与配置目录。"),
+    ".claude": ("Claude Code（Anthropic）", "Anthropic 的 Claude Code 命令行/桌面工具的本地配置、会话与项目记忆目录。"),
+    ".gemini": ("Gemini CLI（Google）", "Google Gemini CLI 的本地配置、会话与缓存目录。"),
+    ".qwen": ("Qwen Code", "通义千问 Qwen Code 命令行工具的本地配置、会话与缓存目录。"),
+    ".opencode": ("OpenCode", "OpenCode AI 编程工具的本地配置、会话与插件数据目录。"),
+    ".aider": ("Aider", "Aider AI 结对编程工具的本地配置与缓存目录。"),
+    ".windsurf": ("Windsurf", "Windsurf AI 编辑器的本地配置、扩展与缓存目录。"),
+    ".kiro": ("Kiro", "Kiro AI IDE 的本地配置、会话与缓存目录。"),
+    ".zed": ("Zed", "Zed 协作编辑器的本地配置、扩展与缓存目录。"),
+    ".bun": ("Bun", "Bun JavaScript 运行时/包管理器的本地缓存与全局安装目录。"),
+    ".deno": ("Deno", "Deno 运行时与包管理器的本地缓存与配置目录。"),
+    ".volta": ("Volta", "Volta Node.js 版本管理器的本地工具链与配置目录。"),
+    ".fnm": ("fnm", "fnm（Fast Node Manager）的 Node.js 版本与配置目录。"),
+    ".asdf": ("asdf", "asdf 多语言版本管理器的插件、版本与配置目录。"),
+    ".mise": ("mise", "mise（原 rtx）开发环境/版本管理器的本地配置与安装目录。"),
+    ".nuget": ("NuGet（.NET）", "NuGet 包管理器的本地包缓存目录。"),
+    ".dotnet": (".NET CLI / .NET 运行时", ".NET CLI 的本地工具、模板、遥测与 NuGet 相关配置目录。"),
+    ".composer": ("Composer（PHP）", "PHP Composer 包管理器的本地缓存与配置目录。"),
+    ".gem": ("RubyGems", "RubyGems 的本地 gem 安装与缓存目录。"),
+    ".bundle": ("Bundler（Ruby）", "Bundler 的本地配置与 gem 安装目录。"),
+    ".go": ("Go（GOPATH）", "Go 语言工具链的本地工作区（pkg/mod 模块缓存、bin 工具等）。"),
+    ".swiftpm": ("Swift Package Manager", "Swift Package Manager 的本地包缓存与配置目录。"),
+    ".konan": ("Kotlin/Native", "Kotlin/Native 编译器的本地工具链与依赖缓存目录。"),
+    ".node-gyp": ("node-gyp", "node-gyp 下载的 Node.js 头文件与构建工具缓存目录。"),
+    ".lmstudio": ("LM Studio", "LM Studio 本地大模型客户端的模型、配置与缓存目录。"),
+    ".aws": ("AWS CLI（Amazon Web Services）", "AWS CLI 的本地配置、凭证与缓存目录（注意可能含访问密钥，不要随意删除）。"),
+    ".azure": ("Azure CLI（Microsoft）", "Azure CLI 的本地配置、登录凭证与缓存目录。"),
+    ".config": ("XDG 配置目录（多个命令行工具共用）", "macOS 上许多命令行工具共用的 XDG 配置目录，内部按软件名分子目录；需看子目录才知道具体属于谁。"),
+    ".kube": ("Kubernetes / kubectl", "kubectl 与 Kubernetes 工具的本地集群配置与缓存目录。"),
+    ".terraform.d": ("Terraform", "Terraform 的本地插件、凭证与缓存目录。"),
+    ".android": ("Android SDK / Android Studio", "Android SDK 的本地工具链、模拟器与调试配置目录。"),
+    ".pub-cache": ("Dart / Flutter pub", "Dart 与 Flutter 的 pub 包管理器本地包缓存目录。"),
+    ".conda": ("Conda", "Conda 的本地环境、包缓存与配置目录。"),
+    ".m2": ("Maven", "Apache Maven 的本地依赖仓库与配置目录。"),
+    ".pyenv": ("pyenv", "pyenv 的 Python 版本与插件目录。"),
+    ".rbenv": ("rbenv", "rbenv 的 Ruby 版本与插件目录。"),
+    ".jupyter": ("Jupyter", "Jupyter Notebook/Lab 的本地配置、内核与运行时数据目录。"),
+    ".expo": ("Expo", "Expo React Native 开发工具的本地配置与构建缓存目录。"),
+    ".sdkman": ("SDKMAN!", "SDKMAN! 的 Java/多语言 SDK 版本管理目录。"),
+    ".cocoapods": ("CocoaPods", "CocoaPods 的本地依赖缓存与配置目录。"),
+    ".platformio": ("PlatformIO", "PlatformIO 嵌入式开发平台的工具链、框架与包缓存目录。"),
+    ".espressif": ("Espressif ESP-IDF", "乐鑫 ESP-IDF 嵌入式开发框架的工具链与包缓存目录。"),
+    ".npm": ("npm", "npm 的本地缓存与配置目录。"),
+    ".yarn": ("Yarn", "Yarn 包管理器的本地缓存目录。"),
+    ".pnpm-store": ("pnpm", "pnpm 包管理器的本地内容寻址存储目录。"),
+    ".cache": ("多个命令行工具共用（XDG 缓存目录）", "许多命令行工具共用的 XDG 缓存目录，内部通常按软件名分目录。"),
 }
 _OWNER_KEYS_RE = re.compile(
     r"(?<![A-Za-z])(?:name|service|application|product|displayName|appName|applicationName|title)"
@@ -189,18 +239,25 @@ def match_installed_apps(item_name, apps):
     matched = []
     seen = set()
     for app in apps or []:
-        hay = (app.get("nameKey") or "") + " " + (app.get("bundleKey") or "")
-        hit = None
+        name_key = app.get("nameKey") or ""
+        bundle_key = app.get("bundleKey") or ""
+        best = None
         for tok in sorted(tokens, key=len, reverse=True):
-            if len(tok) >= 3 and tok in hay:
-                hit = tok
-                break
-        if hit and app["name"] not in seen:
+            if len(tok) < 3:
+                continue
+            score = 0
+            if tok in name_key:
+                score = 120 + (60 if name_key == tok else 0) + len(tok) * 2
+            elif tok in bundle_key:
+                score = 70 + (30 if bundle_key == tok or bundle_key.endswith(tok) else 0) + len(tok) * 2
+            if score and (best is None or score > best[0]):
+                best = (score, tok)
+        if best and app["name"] not in seen:
             seen.add(app["name"])
-            matched.append((app, hit))
-    # 更具体的长 token 优先，最多给 2 个，避免通用词带出无关应用
-    matched.sort(key=lambda pair: (-len(pair[1]), pair[0].get("name") or ""))
-    return matched[:2]
+            matched.append((best[0], app, best[1]))
+    # 应用显示名精确/包含匹配优先于只在 bundle id 里出现的匹配，避免 WebGent 抢走 WorkBuddy 目录
+    matched.sort(key=lambda row: (-row[0], row[1].get("name") or ""))
+    return [(app, tok) for _, app, tok in matched[:2]]
 
 
 def _dir_listing(path):
@@ -295,6 +352,148 @@ def _config_snippets(path):
     return hints
 
 
+def _metadata_json_summary(label, text):
+    try:
+        obj = json.loads(text)
+    except ValueError:
+        return ""
+    if not isinstance(obj, dict):
+        return ""
+    allowed = ("name", "productName", "description", "homepage", "repository", "appId", "author")
+    bits = []
+    for key in allowed:
+        val = obj.get(key)
+        if isinstance(val, dict):
+            val = val.get("name") or val.get("url") or ""
+        if not isinstance(val, (str, int, float)):
+            continue
+        val = str(val).strip()
+        if not val or len(val) > 120:
+            continue
+        if key == "description":
+            val = _scrub_secrets(_redact(val))[:120]
+        bits.append("%s=%s" % (key, val))
+        if len(bits) >= 3:
+            break
+    return "；".join(bits)
+
+
+def _metadata_toml_summary(text):
+    bits = []
+    for key in ("name", "description"):
+        m = re.search(r'(?m)^\s*%s\s*=\s*["\']([^"\']{2,120})["\']' % key, text)
+        if m:
+            val = m.group(1).strip()
+            if key == "description":
+                val = _scrub_secrets(_redact(val))[:120]
+            bits.append("%s=%s" % (key, val))
+    return "；".join(bits[:3])
+
+
+def _metadata_gomod_summary(text):
+    m = re.search(r"(?m)^\s*module\s+(\S+)", text)
+    if m:
+        return "module=%s" % m.group(1)[:120]
+    return ""
+
+
+def _plist_summary(fpath):
+    try:
+        if os.path.getsize(fpath) > 65536:
+            return ""
+        with open(fpath, "rb") as fh:
+            info = plistlib.load(fh)
+    except Exception:  # noqa: BLE001
+        return ""
+    if not isinstance(info, dict):
+        return ""
+    bits = []
+    app_name = ""
+    for key, label in (("CFBundleDisplayName", "应用名"), ("CFBundleName", "应用名"),
+                       ("CFBundleIdentifier", "bundle id"),
+                       ("CFBundleShortVersionString", "版本")):
+        val = info.get(key)
+        if not isinstance(val, str) or not val.strip():
+            continue
+        if label == "应用名":
+            if app_name:
+                continue
+            app_name = val.strip()[:100]
+        bits.append("%s=%s" % (label, val.strip()[:100]))
+    return "；".join(bits)
+
+
+def _metadata_hints(path):
+    """只读常见项目/应用元数据文件（package.json、pyproject.toml、Info.plist 等），
+    让完全陌生目录也能自动说清是哪个项目或应用生成的。"""
+    hints = []
+    candidates = []
+    try:
+        root_entries = sorted(os.listdir(path))
+    except OSError:
+        return hints
+    skip_dirs = {"node_modules", "caches", "cache", "logs", "log", "tmp", "temp",
+                 "__pycache__", "site-packages", "venv", ".venv", "dist", "build"}
+    queue = [(path, "", 0)]
+    visited_dirs = 0
+    while queue and visited_dirs < MAX_METADATA_DIRS:
+        cur, rel, depth = queue.pop(0)
+        visited_dirs += 1
+        try:
+            entries = sorted(os.listdir(cur))
+        except OSError:
+            continue
+        for entry in entries:
+            if _is_sensitive(entry):
+                continue
+            full = os.path.join(cur, entry)
+            low = entry.lower()
+            label = (rel + "/" + entry).lstrip("/")
+            if entry in ("package.json", "pyproject.toml", "Cargo.toml", "go.mod", "composer.json"):
+                candidates.append((label, full))
+            elif low == "info.plist":
+                candidates.append((label, full))
+            elif low.endswith((".app", ".bundle")):
+                plist_path = os.path.join(full, "Contents", "Info.plist")
+                if os.path.isfile(plist_path) and not os.path.islink(plist_path):
+                    candidates.append((label + "/Contents/Info.plist", plist_path))
+                continue
+            if (depth < 2 and low not in skip_dirs and not entry.startswith(".")
+                    and os.path.isdir(full) and not os.path.islink(full)):
+                queue.append((full, label, depth + 1))
+    seen = set()
+    for label, fpath in candidates:
+        if len(hints) >= MAX_METADATA_FILES:
+            break
+        if fpath in seen or not os.path.isfile(fpath) or os.path.islink(fpath):
+            continue
+        seen.add(fpath)
+        low = os.path.basename(fpath).lower()
+        try:
+            if os.path.getsize(fpath) > 65536:
+                continue
+            if low == "info.plist":
+                summary = _plist_summary(fpath)
+                if summary:
+                    hints.append("应用元数据 %s：%s" % (label, _scrub_secrets(_redact(summary))[:MAX_SNIPPET]))
+                continue
+            with open(fpath, "rb") as fh:
+                text = fh.read(16384).decode("utf-8", "ignore")
+        except OSError:
+            continue
+        if low in ("package.json", "composer.json"):
+            summary = _metadata_json_summary(label, text)
+        elif low in ("pyproject.toml", "cargo.toml"):
+            summary = _metadata_toml_summary(text)
+        elif low == "go.mod":
+            summary = _metadata_gomod_summary(text)
+        else:
+            summary = ""
+        if summary:
+            hints.append("项目元数据 %s：%s" % (label, _scrub_secrets(_redact(summary))[:MAX_SNIPPET]))
+    return hints
+
+
 def probe_item(item, apps=None):
     """返回本地证据线索字符串列表。"""
     path = str(item.get("path") or "")
@@ -314,6 +513,7 @@ def probe_item(item, apps=None):
         if listing:
             hints.append("目录内容（前 %d 项）：%s" % (len(listing), "、".join(listing)))
         hints.extend(_config_snippets(path))
+        hints.extend(_metadata_hints(path))
     return hints
 
 
@@ -393,6 +593,50 @@ def _build_attribution(item, apps, hints):
             "owner": app["name"], "confidence": "high" if confident else "medium",
             "basis": basis, "purpose": purpose,
             "source": "installedApp", "bundleId": app.get("bundleId") or "",
+        }
+    # 子目录里的 .app/.bundle Info.plist 是最强证据：直接给出应用名和 bundle id
+    for hint in hints or []:
+        if not hint.startswith("应用元数据 "):
+            continue
+        body = hint.split("：", 1)[-1]
+        name_m = re.search(r"应用名=([^；]+)", body)
+        bid_m = re.search(r"bundle id=([^；]+)", body)
+        if name_m:
+            owner = name_m.group(1).strip()
+            if owner:
+                basis = "目录内应用元数据 %s" % hint.split("：", 1)[0].replace("应用元数据 ", "", 1)
+                if bid_m:
+                    basis += "，bundle id：%s" % bid_m.group(1).strip()
+                listing_part = ("目录内可见 %s 等条目。" % "、".join(listing.split("、")[:6])) if listing else ""
+                return {
+                    "owner": owner, "confidence": "high",
+                    "basis": basis,
+                    "purpose": "这是「%s」在本机生成或使用的数据/配置目录。%s" % (owner, listing_part),
+                    "source": "metadata", "bundleId": bid_m.group(1).strip() if bid_m else "",
+                }
+    # 项目元数据（package.json / pyproject.toml / Cargo.toml / go.mod / composer.json）
+    for hint in hints or []:
+        if not hint.startswith("项目元数据 "):
+            continue
+        body = hint.split("：", 1)[-1]
+        nm = re.search(r"(?:^|；)(?:name|module)=([^；]+)", body)
+        if not nm:
+            continue
+        owner = nm.group(1).strip()
+        low = owner.lower()
+        if not owner or low in {"app", "client", "desktop", "server", "main", "src", "web", "www", "test", "demo"}:
+            continue
+        desc_m = re.search(r"description=([^；]+)", body)
+        fname = hint.split("：", 1)[0].replace("项目元数据 ", "", 1)
+        purpose = "这是开源/本地项目「%s」的本地数据、构建或依赖目录。" % owner
+        if desc_m:
+            purpose += "项目自述：%s。" % desc_m.group(1).strip()[:100]
+        listing_part = ("目录内可见 %s 等条目。" % "、".join(listing.split("、")[:6])) if listing else ""
+        return {
+            "owner": owner, "confidence": "medium",
+            "basis": "目录内项目元数据 %s：%s" % (fname, body[:160]),
+            "purpose": purpose + listing_part,
+            "source": "metadata", "bundleId": "",
         }
     # 配置文件中显式写出的软件名（例如 name: MiniMax / service = "Codex CLI"）
     for hint in hints or []:

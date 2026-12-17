@@ -42,6 +42,13 @@ class TestKnowledge(unittest.TestCase):
             hits = kb.lookup(name, os.path.expanduser(path))
             self.assertTrue(hits, "没有匹配到 %s" % name)
             self.assertEqual(hits[0]["id"], eid, "匹配错条目：%s" % name)
+        self.assertGreaterEqual(len(kb.entries), 100)
+        for name, eid in [(".claude", "dot-claude"), (".ssh", "dot-ssh"), ("Homebrew", "caches-homebrew"),
+                          ("ms-playwright", "caches-ms-playwright"), ("go-build", "caches-go-build"),
+                          ("com.tencent.xinWeChat", "caches-wechat")]:
+            hits = kb.lookup(name, os.path.expanduser("~/Library/Caches/" + name))
+            self.assertTrue(hits, "没有匹配到 %s" % name)
+            self.assertEqual(hits[0]["id"], eid, "匹配错条目：%s" % name)
         ids = [e["id"] for e in kb.entries]
         self.assertEqual(len(ids), len(set(ids)))
 
@@ -130,10 +137,36 @@ class TestModel(unittest.TestCase):
         self.assertFalse(out["needsMoreEvidence"])
         self.assertIn("Trae CN", out["purpose"])
         self.assertIn("Trae CN", out["deleteImpact"])
-        # 没有本地候选时保持模型原始结论
+        # 没有本地候选且模型也答不出时，给出明确的“缺线索”结论
         raw = {"owner": "无法确定", "purpose": "", "whyLeft": "", "deleteImpact": "",
                "confidence": "low", "basis": [], "needsMoreEvidence": True}
-        self.assertEqual(model._apply_attribution({}, raw)["owner"], "无法确定")
+        out2 = model._apply_attribution({}, raw)
+        self.assertIn("无法确定", out2["owner"])
+        self.assertEqual(out2["confidence"], "low")
+        self.assertTrue(out2["needsMoreEvidence"])
+        self.assertIn("本地线索不足", out2["purpose"])
+
+    def test_ungrounded_guess_is_downgraded(self):
+        item = {"name": "mystery-folder", "path": "/Users/demo/Library/Application Support/mystery-folder",
+                "localHints": ["目录内容（前 1 项）：cache.dat"]}
+        parsed = {"owner": "霍格沃茨之遗", "purpose": "游戏缓存", "whyLeft": "游戏卸载残留",
+                  "deleteImpact": "可删", "confidence": "high", "basis": ["模型猜测"],
+                  "needsMoreEvidence": False}
+        out = model._apply_attribution(item, parsed)
+        self.assertEqual(out["confidence"], "low")
+        self.assertTrue(out["needsMoreEvidence"])
+        self.assertIn("没有直接出现", out["basis"][0])
+        self.assertIn("不能确认归属", out["purpose"])
+
+    def test_grounded_owner_is_kept(self):
+        item = {"name": "sky-data", "path": "/Users/demo/sky-data",
+                "localHints": ["项目元数据 package.json：name=SkyNotes；description=笔记工具"]}
+        parsed = {"owner": "SkyNotes", "purpose": "本地数据", "whyLeft": "运行时生成",
+                  "deleteImpact": "可能影响配置", "confidence": "medium", "basis": ["package.json"],
+                  "needsMoreEvidence": False}
+        out = model._apply_attribution(item, parsed)
+        self.assertEqual(out["owner"], "SkyNotes")
+        self.assertEqual(out["confidence"], "medium")
 
     def test_analyze_with_mock_local_server(self):
         answer = {
@@ -168,7 +201,8 @@ class TestModel(unittest.TestCase):
                 "modelEndpoint": "http://127.0.0.1:%d" % port,
                 "modelName": "mock-model", "modelEnabled": True, "modelTimeout": 10,
             }
-            res = model.analyze_item({"name": "x", "path": "/tmp/x", "kind": "数据"}, [], settings)
+            res = model.analyze_item({"name": "x", "path": "/tmp/x", "kind": "数据",
+                                      "localHints": ["本机已安装应用匹配：测试工具"]}, [], settings)
             self.assertEqual(res["owner"], "测试工具")
             self.assertEqual(res["confidence"], "medium")
             self.assertTrue(res["purpose"])
@@ -311,6 +345,18 @@ class TestCandidatesManage(unittest.TestCase):
 
 
 class TestLocalEvidence(unittest.TestCase):
+    def test_app_name_exact_match_beats_bundle_substring(self):
+        import local_evidence
+        apps = [
+            {"name": "WebGent", "bundleId": "com.workbuddy.webgent", "nameKey": "webgent",
+             "bundleKey": "comworkbuddywebgent", "path": "/Applications/WebGent.app"},
+            {"name": "WorkBuddy", "bundleId": "com.tencent.workbuddy.mac", "nameKey": "workbuddy",
+             "bundleKey": "comtencentworkbuddymac", "path": "/Applications/WorkBuddy.app"},
+        ]
+        matched = local_evidence.match_installed_apps(".workbuddy", apps)
+        self.assertEqual(matched[0][0]["name"], "WorkBuddy")
+        self.assertEqual(matched[0][1], "workbuddy")
+
     def test_probe_collects_listing_config_and_app_match(self):
         import local_evidence
         tmp = tempfile.mkdtemp()
@@ -555,6 +601,75 @@ class TestAnalysisCache(unittest.TestCase):
             if old_cand is not None:
                 import candidates
                 candidates.CANDIDATES_PATH = old_cand
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class TestMetadataAttribution(unittest.TestCase):
+    def test_package_json_identifies_unknown_project(self):
+        import local_evidence
+        tmp = tempfile.mkdtemp()
+        try:
+            proj = os.path.join(tmp, "workspace", "sky-notes")
+            os.makedirs(proj)
+            with open(os.path.join(proj, "package.json"), "w", encoding="utf-8") as fh:
+                json.dump({"name": "SkyNotes", "description": "一款本地笔记工具",
+                           "author": {"name": "demo"}}, fh, ensure_ascii=False)
+            item = {"name": "sky-cache", "path": tmp}
+            local_evidence.enrich_item(item, apps=[])
+            joined = "\n".join(item["localHints"])
+            self.assertIn("项目元数据", joined)
+            self.assertIn("SkyNotes", joined)
+            attr = item.get("attributionHint") or {}
+            self.assertEqual(attr.get("owner"), "SkyNotes")
+            self.assertEqual(attr.get("source"), "metadata")
+            self.assertIn("SkyNotes", attr.get("purpose") or "")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_embedded_app_plist_wins_attribution(self):
+        import local_evidence
+        tmp = tempfile.mkdtemp()
+        try:
+            app = os.path.join(tmp, "StarNote.app", "Contents")
+            os.makedirs(app)
+            import plistlib
+            with open(os.path.join(app, "Info.plist"), "wb") as fh:
+                plistlib.dump({"CFBundleDisplayName": "星记", "CFBundleIdentifier": "com.example.starnote",
+                               "CFBundleShortVersionString": "1.2.3"}, fh)
+            item = {"name": "random-cache", "path": tmp}
+            local_evidence.enrich_item(item, apps=[])
+            joined = "\n".join(item["localHints"])
+            self.assertIn("应用元数据", joined)
+            self.assertIn("星记", joined)
+            self.assertIn("com.example.starnote", joined)
+            attr = item.get("attributionHint") or {}
+            self.assertEqual(attr.get("owner"), "星记")
+            self.assertEqual(attr.get("source"), "metadata")
+            self.assertEqual(attr.get("confidence"), "high")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_toml_and_go_mod_metadata(self):
+        import local_evidence
+        tmp = tempfile.mkdtemp()
+        try:
+            py_root = os.path.join(tmp, "pyroot")
+            py = os.path.join(py_root, "pytool")
+            os.makedirs(py)
+            with open(os.path.join(py, "pyproject.toml"), "w", encoding="utf-8") as fh:
+                fh.write('[project]\nname = "PyTrace"\ndescription = "Python 跟踪工具"\n')
+            py_item = {"name": "pytrace-cache", "path": py_root}
+            local_evidence.enrich_item(py_item, apps=[])
+            self.assertEqual((py_item.get("attributionHint") or {}).get("owner"), "PyTrace")
+            go_root = os.path.join(tmp, "goroot")
+            go = os.path.join(go_root, "goservice")
+            os.makedirs(go)
+            with open(os.path.join(go, "go.mod"), "w", encoding="utf-8") as fh:
+                fh.write('module github.com/example/goservice\n\ngo 1.22\n')
+            go_item = {"name": "goservice-cache", "path": go_root}
+            local_evidence.enrich_item(go_item, apps=[])
+            self.assertEqual((go_item.get("attributionHint") or {}).get("owner"), "github.com/example/goservice")
+        finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
 

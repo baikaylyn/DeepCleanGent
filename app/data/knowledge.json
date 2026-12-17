@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.17.2",
+  "version": "2026.12.17.3",
   "updatedAt": "2026-12-17",
   "entries": [
     {
@@ -961,6 +961,1024 @@
       "purpose": "Playwright 为自动化测试下载的 WebKit 浏览器构建与运行数据。",
       "deleteImpact": "可删，下次运行 Playwright WebKit 测试会重新下载浏览器；不影响项目源码。",
       "confidence": "high",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-claude",
+      "title": "Claude Code 数据目录（~/.claude）",
+      "dirNames": [
+        ".claude"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "claude code",
+        "anthropic"
+      ],
+      "owner": "Claude Code（Anthropic）",
+      "purpose": "Anthropic 的 Claude Code 命令行/桌面编程工具保存的本地配置、项目记忆、会话记录和工具权限设置目录。",
+      "deleteImpact": "不要直接删除：可能包含项目记忆、历史会话和权限设置；不再使用 Claude Code 可先通过其自带的清理方式处理。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-gemini",
+      "title": "Gemini CLI 数据目录（~/.gemini）",
+      "dirNames": [
+        ".gemini"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "gemini cli"
+      ],
+      "owner": "Gemini CLI（Google）",
+      "purpose": "Google Gemini CLI 命令行 AI 工具保存的本地配置、会话与缓存目录。",
+      "deleteImpact": "可清理缓存部分；配置与会话删除后会丢失登录/使用偏好，建议先备份或确认不再使用。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-qwen",
+      "title": "Qwen Code 数据目录（~/.qwen）",
+      "dirNames": [
+        ".qwen"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "qwen code"
+      ],
+      "owner": "Qwen Code（通义千问）",
+      "purpose": "通义千问 Qwen Code 命令行编程助手保存的本地配置、会话与缓存目录。",
+      "deleteImpact": "不要直接删除配置和会话；不再使用该工具时可整体清理，会丢失本地偏好和会话记录。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-opencode",
+      "title": "OpenCode 数据目录（~/.opencode）",
+      "dirNames": [
+        ".opencode"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "opencode"
+      ],
+      "owner": "OpenCode",
+      "purpose": "OpenCode AI 编程工具保存的本地配置、会话、插件与缓存目录。",
+      "deleteImpact": "可清理缓存；配置、插件和会话删除后需要重新设置，确认不再使用再删。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-aider",
+      "title": "Aider 数据目录（~/.aider）",
+      "dirNames": [
+        ".aider"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "aider"
+      ],
+      "owner": "Aider",
+      "purpose": "Aider AI 结对编程工具保存的本地配置、模型设置与缓存目录。",
+      "deleteImpact": "可删；下次使用 Aider 会重新生成配置缓存，但会丢失本地偏好设置。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-windsurf",
+      "title": "Windsurf 数据目录（~/.windsurf）",
+      "dirNames": [
+        ".windsurf"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "windsurf"
+      ],
+      "owner": "Windsurf",
+      "purpose": "Windsurf AI 代码编辑器保存的本地配置、扩展、会话与缓存目录。",
+      "deleteImpact": "不要直接删除：可能含编辑器设置、扩展和未同步会话；可在编辑器内清理缓存。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-kiro",
+      "title": "Kiro 数据目录（~/.kiro）",
+      "dirNames": [
+        ".kiro"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "kiro"
+      ],
+      "owner": "Kiro",
+      "purpose": "Kiro AI IDE 保存的本地配置、会话、技能与缓存目录。",
+      "deleteImpact": "不要直接删除：可能包含项目配置和会话；确认不再使用 Kiro 后再整体清理。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-zed",
+      "title": "Zed 数据目录（~/.zed）",
+      "dirNames": [
+        ".zed"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "zed editor"
+      ],
+      "owner": "Zed",
+      "purpose": "Zed 协作代码编辑器保存的本地配置、扩展、主题与缓存目录。",
+      "deleteImpact": "可清理缓存；删除配置和扩展需要重新设置，确认不再使用再删。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-bun",
+      "title": "Bun 缓存与安装目录（~/.bun）",
+      "dirNames": [
+        ".bun"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "bun install",
+        "bunx"
+      ],
+      "owner": "Bun",
+      "purpose": "Bun JavaScript 运行时和包管理器保存的全局安装包、缓存与二进制目录。",
+      "deleteImpact": "可删缓存，但全局安装的命令行包会丢失，需要重新安装；不影响项目源码。",
+      "confidence": "high",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-deno",
+      "title": "Deno 数据目录（~/.deno）",
+      "dirNames": [
+        ".deno"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "deno"
+      ],
+      "owner": "Deno",
+      "purpose": "Deno 运行时和包管理器保存的本地缓存、已下载模块与全局安装工具目录。",
+      "deleteImpact": "可删；下次运行 Deno 项目会重新下载模块和工具，首次运行会变慢。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-volta",
+      "title": "Volta 工具链目录（~/.volta）",
+      "dirNames": [
+        ".volta"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "volta"
+      ],
+      "owner": "Volta",
+      "purpose": "Volta Node.js 版本管理器保存的 node、npm、yarn 等工具链版本与配置目录。",
+      "deleteImpact": "不要直接删除：依赖 Volta 管理的 node/npm 命令会失效，需要重新安装对应版本。",
+      "confidence": "high",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-fnm",
+      "title": "fnm 数据目录（~/.fnm）",
+      "dirNames": [
+        ".fnm"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "fnm"
+      ],
+      "owner": "fnm（Fast Node Manager）",
+      "purpose": "fnm 保存的 Node.js 多版本工具链与配置目录，用于按项目切换 node 版本。",
+      "deleteImpact": "不要直接删除：已安装的 node 版本会丢失，需要重新用 fnm install 下载。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-asdf",
+      "title": "asdf 数据目录（~/.asdf）",
+      "dirNames": [
+        ".asdf"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "asdf"
+      ],
+      "owner": "asdf",
+      "purpose": "asdf 多语言版本管理器保存的插件、各语言运行时版本与配置目录。",
+      "deleteImpact": "不要直接删除：通过 asdf 安装的语言版本会失效，需要重新安装；可清理已卸载版本的残留。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-mise",
+      "title": "mise 数据目录（~/.mise）",
+      "dirNames": [
+        ".mise"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "mise",
+        "rtx"
+      ],
+      "owner": "mise（原 rtx）",
+      "purpose": "mise 开发环境/版本管理器保存的各语言工具版本、配置与缓存目录。",
+      "deleteImpact": "不要直接删除：mise 管理的工具版本会丢失；可清理旧版本缓存。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-nuget",
+      "title": "NuGet 包缓存（~/.nuget）",
+      "dirNames": [
+        ".nuget",
+        "NuGet"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/nuget"
+      ],
+      "keywords": [
+        "nuget"
+      ],
+      "owner": "NuGet（.NET 包管理器）",
+      "purpose": "NuGet 保存的 .NET 依赖包本地缓存、配置文件与临时包目录。",
+      "deleteImpact": "可删；下次构建 .NET 项目会重新下载依赖包，首次构建变慢。",
+      "confidence": "high",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-dotnet",
+      "title": ".NET CLI 数据目录（~/.dotnet）",
+      "dirNames": [
+        ".dotnet"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        ".net",
+        "dotnet"
+      ],
+      "owner": ".NET CLI / .NET 运行时",
+      "purpose": ".NET SDK/CLI 保存的本地工具、模板、遥测与 NuGet 相关配置目录。",
+      "deleteImpact": "不要直接删除：通过 dotnet tool 安装的全局工具会失效；可清理缓存，但需重新安装工具。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-composer",
+      "title": "Composer 缓存目录（~/.composer）",
+      "dirNames": [
+        ".composer"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "composer php"
+      ],
+      "owner": "Composer（PHP）",
+      "purpose": "PHP Composer 包管理器保存的依赖缓存、配置与全局包目录。",
+      "deleteImpact": "可删；下次安装 PHP 依赖会重新下载，首次会变慢。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-gem",
+      "title": "RubyGems 数据目录（~/.gem）",
+      "dirNames": [
+        ".gem"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "rubygems",
+        "gem install"
+      ],
+      "owner": "RubyGems",
+      "purpose": "RubyGems 保存的本地 gem 安装、缓存与配置文件目录。",
+      "deleteImpact": "不要直接删除：通过 gem 安装的 Ruby 工具可能失效，需要重新 gem install。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-bundle",
+      "title": "Bundler 配置目录（~/.bundle）",
+      "dirNames": [
+        ".bundle"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "bundler"
+      ],
+      "owner": "Bundler（Ruby）",
+      "purpose": "Bundler 保存的 Ruby 项目依赖安装位置与配置目录。",
+      "deleteImpact": "不要直接删除：依赖 Bundler 安装的gem 路径可能失效；可在项目内重新 bundle install。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-go",
+      "title": "Go 工具链目录（~/.go）",
+      "dirNames": [
+        ".go"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "gopath",
+        "go install"
+      ],
+      "owner": "Go（GOPATH）",
+      "purpose": "Go 语言工具链保存的本地模块缓存、编译产物与 bin 命令行工具目录。",
+      "deleteImpact": "可删模块缓存，但下次构建 Go 项目会重新下载依赖；bin 中已安装工具会丢失需要重装。",
+      "confidence": "high",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-swiftpm",
+      "title": "Swift Package Manager 数据目录（~/.swiftpm）",
+      "dirNames": [
+        ".swiftpm"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "swift package"
+      ],
+      "owner": "Swift Package Manager",
+      "purpose": "Swift Package Manager 保存的本地包缓存、配置与命令行工具目录。",
+      "deleteImpact": "可删；下次构建 Swift 包会重新解析和下载依赖，首次构建变慢。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-konan",
+      "title": "Kotlin/Native 目录（~/.konan）",
+      "dirNames": [
+        ".konan"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "kotlin native",
+        "konan"
+      ],
+      "owner": "Kotlin/Native",
+      "purpose": "Kotlin/Native 编译器保存的本地工具链、依赖库与编译缓存目录。",
+      "deleteImpact": "可删；下次编译 Kotlin/Native 项目会重新下载工具链和依赖，首次编译变慢。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-node-gyp",
+      "title": "node-gyp 缓存（~/.node-gyp）",
+      "dirNames": [
+        ".node-gyp"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "node-gyp"
+      ],
+      "owner": "node-gyp",
+      "purpose": "node-gyp 为编译 Node.js 原生模块下载的 Node 头文件与构建缓存目录。",
+      "deleteImpact": "可删；下次安装需要编译的原生模块（如 sqlite3、sharp）会重新下载头文件。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-lmstudio",
+      "title": "LM Studio 数据目录（~/.lmstudio）",
+      "dirNames": [
+        ".lmstudio"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "lm studio"
+      ],
+      "owner": "LM Studio",
+      "purpose": "LM Studio 本地大模型客户端保存的模型、配置与缓存目录。",
+      "deleteImpact": "不要直接删除：可能包含已下载的大模型文件；可在 LM Studio 内管理或迁移模型后清理。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-aws",
+      "title": "AWS CLI 配置目录（~/.aws）",
+      "dirNames": [
+        ".aws"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "aws configure",
+        "aws cli"
+      ],
+      "owner": "AWS CLI（Amazon Web Services）",
+      "purpose": "AWS 命令行工具保存的配置文件、登录凭证（credentials）与缓存目录。",
+      "deleteImpact": "不要直接删除：可能包含 AWS 访问密钥和登录配置；清理前先确认已退出登录并备份配置。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-azure",
+      "title": "Azure CLI 配置目录（~/.azure）",
+      "dirNames": [
+        ".azure"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "az login",
+        "azure cli"
+      ],
+      "owner": "Azure CLI（Microsoft）",
+      "purpose": "Azure 命令行工具保存的配置、登录令牌和命令缓存目录。",
+      "deleteImpact": "不要直接删除：可能包含 Azure 登录凭证；清理后需要重新 az login。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-config",
+      "title": "XDG 配置目录（~/.config）",
+      "dirNames": [
+        ".config"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "xdg config"
+      ],
+      "owner": "多个命令行工具共用（XDG 配置目录）",
+      "purpose": "macOS 上许多命令行工具共用的 XDG 配置目录，内部按软件名分目录（如 gh、nvim、fish 等）；需看具体子目录才知道属于谁。",
+      "deleteImpact": "不要直接删除整个 ~/.config：会丢失多个工具的配置；建议按内部子目录逐个确认后再清理。",
+      "confidence": "high",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-vscode-insiders",
+      "title": "VS Code Insiders 数据目录（~/.vscode-insiders）",
+      "dirNames": [
+        ".vscode-insiders"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "vscode insiders"
+      ],
+      "owner": "Visual Studio Code Insiders",
+      "purpose": "VS Code 预览版保存的本地扩展、配置与会话缓存目录。",
+      "deleteImpact": "可清理缓存；删除扩展和配置需要重新安装设置，确认不再使用预览版再删。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-ssh",
+      "title": "SSH 配置与密钥目录（~/.ssh）",
+      "dirNames": [
+        ".ssh"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "openssh"
+      ],
+      "owner": "OpenSSH",
+      "purpose": "OpenSSH 保存的 SSH 私钥、公钥、known_hosts 和 config 配置目录，用于远程登录与 Git 认证。",
+      "deleteImpact": "绝对不要随意删除：删掉会丢失 SSH 密钥导致无法登录服务器/Git 仓库；请先备份。",
+      "confidence": "high",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dot-gnupg",
+      "title": "GnuPG 密钥目录（~/.gnupg）",
+      "dirNames": [
+        ".gnupg"
+      ],
+      "bundleIds": [],
+      "pathContains": [],
+      "keywords": [
+        "gnupg",
+        "gpg"
+      ],
+      "owner": "GnuPG",
+      "purpose": "GnuPG 保存的加密密钥、信任数据库与签名配置目录。",
+      "deleteImpact": "绝对不要随意删除：会丢失 GPG 私钥导致无法解密或签名；请先备份。",
+      "confidence": "high",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-homebrew",
+      "title": "Homebrew 下载缓存",
+      "dirNames": [
+        "Homebrew"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/homebrew"
+      ],
+      "keywords": [
+        "homebrew"
+      ],
+      "owner": "Homebrew（macOS 包管理器）",
+      "purpose": "Homebrew 下载的安装包、源码包和瓶装二进制（bottle）缓存，安装完成后通常不再需要。",
+      "deleteImpact": "可删：这是安全的清理项；下次安装或升级对应软件会重新下载。可用 brew cleanup 自动清理。",
+      "confidence": "high",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-pip",
+      "title": "pip 下载缓存",
+      "dirNames": [
+        "pip"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/pip"
+      ],
+      "keywords": [
+        "pip cache"
+      ],
+      "owner": "pip（Python 包管理器）",
+      "purpose": "pip 下载的 Python 安装包与 wheel 缓存，用于加速重复安装。",
+      "deleteImpact": "可删：下次 pip install 会重新下载对应包，不影响已安装的 Python 环境。可用 pip cache purge 清理。",
+      "confidence": "high",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-uv",
+      "title": "uv 缓存",
+      "dirNames": [
+        "uv"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/uv"
+      ],
+      "keywords": [
+        "uv python"
+      ],
+      "owner": "uv（Python 包管理器）",
+      "purpose": "uv 下载的 Python 包、wheel 与解析缓存。",
+      "deleteImpact": "可删：下次 uv 安装依赖会重新下载；不影响已创建的虚拟环境。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-pypoetry",
+      "title": "Poetry 缓存",
+      "dirNames": [
+        "pypoetry"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/pypoetry"
+      ],
+      "keywords": [
+        "poetry"
+      ],
+      "owner": "Poetry（Python 依赖管理）",
+      "purpose": "Poetry 下载的 Python 包和 wheel 缓存。",
+      "deleteImpact": "可删：下次 poetry install 会重新下载依赖。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-go-build",
+      "title": "Go 编译缓存",
+      "dirNames": [
+        "go-build"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/go-build"
+      ],
+      "keywords": [
+        "go build"
+      ],
+      "owner": "Go 编译器",
+      "purpose": "Go 构建项目时产生的编译对象缓存，用于加快后续编译。",
+      "deleteImpact": "可删：下次 go build 会重新编译，首次变慢；可随时 go clean -cache 再生成。",
+      "confidence": "high",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-ms-playwright",
+      "title": "Playwright 浏览器缓存",
+      "dirNames": [
+        "ms-playwright"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/ms-playwright"
+      ],
+      "keywords": [
+        "playwright"
+      ],
+      "owner": "Playwright（微软自动化测试框架）",
+      "purpose": "Playwright 下载的 Chromium、Firefox、WebKit 浏览器构建与驱动缓存。",
+      "deleteImpact": "可删：下次运行 Playwright 浏览器测试会自动重新下载浏览器（体积较大）。",
+      "confidence": "high",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-electron",
+      "title": "Electron 下载缓存",
+      "dirNames": [
+        "electron"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/electron"
+      ],
+      "keywords": [
+        "electron"
+      ],
+      "owner": "Electron",
+      "purpose": "Electron 开发工具下载的 Electron 运行时压缩包与二进制缓存。",
+      "deleteImpact": "可删：下次构建或安装 Electron 项目会重新下载对应版本。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-node-gyp",
+      "title": "node-gyp 头文件缓存",
+      "dirNames": [
+        "node-gyp"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/node-gyp"
+      ],
+      "keywords": [
+        "node-gyp"
+      ],
+      "owner": "node-gyp",
+      "purpose": "node-gyp 下载的 Node.js 头文件缓存，用于编译原生 Node 模块。",
+      "deleteImpact": "可删：下次编译原生模块会重新下载头文件。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-cocoapods",
+      "title": "CocoaPods 下载缓存",
+      "dirNames": [
+        "CocoaPods"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/cocoapods"
+      ],
+      "keywords": [
+        "cocoapods"
+      ],
+      "owner": "CocoaPods（iOS/macOS 开发依赖管理器）",
+      "purpose": "CocoaPods 下载的 pod 依赖包与规范缓存。",
+      "deleteImpact": "可删：下次 pod install 会重新下载依赖；不影响项目 Podfile.lock。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-jetbrains",
+      "title": "JetBrains IDE 缓存",
+      "dirNames": [
+        "JetBrains"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/jetbrains"
+      ],
+      "keywords": [
+        "intellij",
+        "pycharm",
+        "webstorm"
+      ],
+      "owner": "JetBrains（IntelliJ IDEA / PyCharm / WebStorm 等）",
+      "purpose": "JetBrains 系列 IDE 保存的索引、插件缓存与运行缓存。",
+      "deleteImpact": "可删缓存：下次打开 IDE 会重建索引；删除前先退出 IDE，不影响项目和代码。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-google",
+      "title": "Google 应用缓存（Chrome 等）",
+      "dirNames": [
+        "Google"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/google"
+      ],
+      "keywords": [
+        "google chrome"
+      ],
+      "owner": "Google（Chrome / Google 应用）",
+      "purpose": "Google Chrome 等 Google 应用保存的网页缓存、组件与更新缓存。",
+      "deleteImpact": "可删缓存：浏览器会重新加载网页资源；不会删除书签和密码，但建议先退出浏览器。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-microsoft",
+      "title": "Microsoft 应用缓存",
+      "dirNames": [
+        "Microsoft"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/microsoft"
+      ],
+      "keywords": [
+        "microsoft"
+      ],
+      "owner": "Microsoft（Office / Edge / Teams 等）",
+      "purpose": "Microsoft 系列应用保存的更新、组件和运行缓存。",
+      "deleteImpact": "可删缓存：下次启动对应应用会重新生成，不影响文档和账号数据；建议先退出应用。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-mozilla",
+      "title": "Mozilla Firefox 缓存",
+      "dirNames": [
+        "Mozilla"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/mozilla"
+      ],
+      "keywords": [
+        "firefox"
+      ],
+      "owner": "Mozilla Firefox",
+      "purpose": "Firefox 浏览器保存的网页缓存与启动缓存。",
+      "deleteImpact": "可删缓存：不会删除书签、密码和扩展，但浏览器首次加载网页会变慢；建议先退出 Firefox。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-spotify",
+      "title": "Spotify 缓存",
+      "dirNames": [
+        "com.spotify.client"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/com.spotify.client"
+      ],
+      "keywords": [
+        "spotify"
+      ],
+      "owner": "Spotify",
+      "purpose": "Spotify 桌面客户端保存的歌曲流媒体缓存与界面缓存。",
+      "deleteImpact": "可删缓存：下次播放会重新下载；不会删除账号歌单，但离线下载内容可能需要重下。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-slack",
+      "title": "Slack 缓存",
+      "dirNames": [
+        "com.tinyspeck.slackmacgap"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/com.tinyspeck.slackmacgap"
+      ],
+      "keywords": [
+        "slack"
+      ],
+      "owner": "Slack",
+      "purpose": "Slack 桌面客户端保存的消息、附件与界面缓存。",
+      "deleteImpact": "可删缓存：下次打开会重新同步消息；不会删除账号和频道，首次同步会变慢。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-discord",
+      "title": "Discord 缓存",
+      "dirNames": [
+        "com.hnc.Discord"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/com.hnc.discord"
+      ],
+      "keywords": [
+        "discord"
+      ],
+      "owner": "Discord",
+      "purpose": "Discord 桌面客户端保存的图片、语音与界面缓存。",
+      "deleteImpact": "可删缓存：下次打开会重新加载媒体和界面资源，不影响账号和聊天记录（聊天在云端）。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-chatgpt",
+      "title": "ChatGPT 桌面端缓存",
+      "dirNames": [
+        "com.openai.chat"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/com.openai.chat"
+      ],
+      "keywords": [
+        "chatgpt"
+      ],
+      "owner": "ChatGPT（OpenAI 桌面客户端）",
+      "purpose": "OpenAI ChatGPT macOS 桌面客户端保存的本地会话缓存与界面缓存。",
+      "deleteImpact": "可删缓存：下次打开会重新同步，不影响云端聊天记录；如客户端正在运行建议先退出。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-wechat",
+      "title": "微信缓存（Mac）",
+      "dirNames": [
+        "com.tencent.xinWeChat"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/com.tencent.xinwechat"
+      ],
+      "keywords": [
+        "wechat",
+        "微信"
+      ],
+      "owner": "微信（WeChat Mac 客户端）",
+      "purpose": "微信 macOS 客户端保存的图片、视频、表情和网页缓存。",
+      "deleteImpact": "可在微信内用「清理缓存」清理；直接删缓存不影响聊天记录（但可能需重新下载图片/视频），建议先退出微信。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-xcode",
+      "title": "Xcode 缓存",
+      "dirNames": [
+        "com.apple.dt.Xcode"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/com.apple.dt.xcode"
+      ],
+      "keywords": [
+        "xcode"
+      ],
+      "owner": "Xcode（Apple 开发工具）",
+      "purpose": "Xcode 保存的编译索引、模拟器与开发缓存。",
+      "deleteImpact": "可删缓存：下次打开 Xcode 会重新索引；不影响项目源码，但首次构建会变慢。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-apple-music",
+      "title": "Apple Music 缓存",
+      "dirNames": [
+        "com.apple.Music"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/com.apple.music"
+      ],
+      "keywords": [
+        "apple music"
+      ],
+      "owner": "Apple Music（macOS 音乐 App）",
+      "purpose": "macOS 音乐 App 保存的专辑封面、流媒体与界面缓存。",
+      "deleteImpact": "可删缓存：下次打开音乐 App 会重新加载封面和歌曲缓存，不影响已购买/同步的音乐库。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-safari",
+      "title": "Safari 浏览器缓存",
+      "dirNames": [
+        "com.apple.Safari"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/com.apple.safari"
+      ],
+      "keywords": [
+        "safari"
+      ],
+      "owner": "Safari（macOS 自带浏览器）",
+      "purpose": "Safari 保存的网页缓存、离线数据与浏览辅助缓存。",
+      "deleteImpact": "可删缓存：不会删除书签和密码，但首次打开网页会重新下载资源；建议通过 Safari 设置清理。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-bird",
+      "title": "iCloud Drive 同步缓存（bird）",
+      "dirNames": [
+        "com.apple.bird"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/com.apple.bird"
+      ],
+      "keywords": [
+        "icloud",
+        "bird"
+      ],
+      "owner": "iCloud Drive（macOS 系统组件）",
+      "purpose": "macOS iCloud Drive 同步进程 bird 保存的本地文件同步缓存。",
+      "deleteImpact": "不要随意删除：可能影响 iCloud 文件同步状态；请在系统设置中管理 iCloud 存储。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "caches-cloudkit",
+      "title": "iCloud CloudKit 缓存",
+      "dirNames": [
+        "CloudKit"
+      ],
+      "bundleIds": [],
+      "pathContains": [
+        "library/caches/cloudkit"
+      ],
+      "keywords": [
+        "icloud",
+        "cloudkit"
+      ],
+      "owner": "iCloud / CloudKit（macOS 系统组件）",
+      "purpose": "macOS CloudKit 框架保存的 iCloud 同步元数据与缓存。",
+      "deleteImpact": "不要随意删除：可能触发 iCloud 重新同步或重新下载数据；建议交给系统管理。",
+      "confidence": "medium",
       "source": "github",
       "updatedAt": "2026-12-17"
     }

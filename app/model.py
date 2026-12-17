@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import socket
 import time
 import urllib.error
@@ -32,7 +33,7 @@ SYSTEM_PROMPT = """你是 DeepCleanGent 的目录归属分析助手。你只能�
 3. 如果目录名或目录内文件名符合知名软件/工具的常见数据目录约定（例如 .codex → OpenAI Codex、.wine → Wine、.gradle → Gradle、.npm → npm、.minimax → MiniMax），可以点名该软件，confidence 用 medium，并在 basis 里说明是「目录名/文件结构约定」依据；
 4. 内部代号（例如 wocloud）如果有日志路径、已安装应用或知识库给出真实应用名，要用真实应用名；
 5. 只有在目录名、目录内容、已安装应用和知识库都完全没有可对应线索时，才允许写「无法确定」，confidence 必须是 low，并在 basis 里说明还缺什么线索（例如需要查看哪个配置文件的哪一行）；
-6. 证据不足时 confidence 用 low 或 medium，禁止硬猜不存在的软件名；
+6. 证据不足时 confidence 用 low 或 medium，禁止硬猜不存在的软件名；如果 suggestedOwner 为空、localHints 里也没有出现任何软件名或项目名，不要凭记忆猜品牌或游戏名，owner 写「无法确定」，并按目录里实际看到的文件/子目录描述用途；
 7. 不要给出自动删除指令，只说明删除影响。"""
 
 
@@ -260,11 +261,111 @@ def _is_generic_owner(owner):
     ))
 
 
-def _apply_attribution(item, parsed):
-    """用本地证据算出的确定候选兜底，避免小模型把明确归属说成无法确定。"""
+_GROUND_STOPWORDS = {
+    "the", "and", "for", "mac", "macos", "app", "apps", "desktop", "client", "service",
+    "system", "tool", "tools", "helper", "agent", "daemon", "software", "company",
+    "软件", "应用", "客户端", "工具", "系统", "组件", "公司", "平台", "相关", "程序",
+    "数据", "目录", "缓存", "本地", "一个", "这个", "可能", "属于", "使用",
+}
+
+
+def _grounding_tokens(text):
+    raw = str(text or "")
+    parts = re.split(r"[^A-Za-z0-9\u4e00-\u9fff]+", raw.lower())
+    out = []
+    for part in parts:
+        if len(part) >= 2 and part not in _GROUND_STOPWORDS:
+            out.append(part)
+    # 中文词组按 2-4 字滑窗补充，支持「霍格沃茨之遗」「联通云盘」这类名称匹配
+    cjk = "".join(re.findall(r"[\u4e00-\u9fff]+", raw))
+    for size in (2, 3, 4):
+        for i in range(0, max(0, len(cjk) - size + 1)):
+            chunk = cjk[i:i + size]
+            if chunk not in _GROUND_STOPWORDS and chunk not in out:
+                out.append(chunk)
+    return out
+
+
+def _grounding_corpus(item, matches):
+    parts = [
+        item.get("name"), item.get("path"), item.get("kind"), item.get("whatItIs"),
+        item.get("whyLeft"),
+    ]
+    for key in ("localHints", "evidence"):
+        val = item.get(key) or []
+        if isinstance(val, str):
+            val = [val]
+        parts.extend(val)
+    attr = item.get("attributionHint") or {}
+    parts.extend([attr.get("owner"), attr.get("basis"), attr.get("purpose")])
+    for m in matches or []:
+        parts.extend([m.get("title"), m.get("owner"), m.get("purpose"),
+                      " ".join(m.get("matchReasons") or [])])
+    return " ".join(str(x or "") for x in parts).lower()
+
+
+def _owner_is_grounded(owner, item, matches):
+    corpus = _grounding_corpus(item, matches)
+    corpus_compact = re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", corpus)
+    tokens = _grounding_tokens(owner)
+    for tok in tokens:
+        if len(tok) < 2:
+            continue
+        if tok in corpus or tok in corpus_compact:
+            return True, tok
+    return False, ""
+
+
+def _local_visible_summary(item):
+    hints = item.get("localHints") or []
+    if not isinstance(hints, list):
+        hints = [str(hints)]
+    for hint in hints:
+        if isinstance(hint, str) and hint.startswith("目录内容"):
+            return hint.split("：", 1)[-1]
+    return ""
+
+
+def _apply_attribution(item, parsed, matches=None):
+    """用本地证据算出的确定候选兜底，避免小模型把明确归属说成无法确定；
+    同时对模型没有本地依据的猜测降级标注，避免编造软件名。"""
     attr = item.get("attributionHint") or {}
     owner = str(attr.get("owner") or "").strip()
     if not owner:
+        current_owner = str(parsed.get("owner") or "").strip()
+        if _is_generic_owner(current_owner):
+            visible = _local_visible_summary(item)
+            parsed["owner"] = "无法确定（缺少可识别线索）"
+            parsed["confidence"] = "low"
+            parsed["needsMoreEvidence"] = True
+            parsed["purpose"] = (
+                "本地线索不足：本机目录名、目录内容和配置里都没有出现能确认所属软件的线索。"
+                + ("目录内可见：" + visible + "。" if visible else "")
+                + "可以查看目录内具体文件，或等知识包补充后再判断。"
+            )
+            parsed["whyLeft"] = "缺少能确认所属软件的本地线索，暂时无法判断是谁创建的。"
+            parsed["deleteImpact"] = "归属未确认前建议先不要删除；可先查看目录内文件或保留。"
+            existing = [x for x in (parsed.get("basis") or []) if x]
+            parsed["basis"] = ["本地线索不足以确认所属软件"] + existing[:4]
+            return parsed
+        grounded, token = _owner_is_grounded(current_owner, item, matches)
+        if not grounded:
+            parsed["owner"] = current_owner
+            parsed["confidence"] = "low"
+            parsed["needsMoreEvidence"] = True
+            visible = _local_visible_summary(item)
+            parsed["purpose"] = (
+                "模型推测这可能与「%s」有关，但本机目录名、目录内容和配置里没有直接出现这个名称，"
+                "不能确认归属。" % current_owner
+                + ("目录内可见：" + visible + "。" if visible else "")
+            )
+            parsed["whyLeft"] = "缺少能直接证明所属软件的本地线索，需要查看目录内具体文件才能确认。"
+            parsed["deleteImpact"] = "归属未确认前建议不要直接删除；可先查看目录内容或保留。"
+            existing = [x for x in (parsed.get("basis") or [])
+                        if "本地证据" not in x and "没有直接" not in x]
+            parsed["basis"] = [
+                "模型推测「%s」，但本机目录线索中没有直接出现该名称" % current_owner
+            ] + existing[:4]
         return parsed
     conf = str(attr.get("confidence") or "medium").lower()
     if conf not in ("high", "medium", "low"):
@@ -326,4 +427,4 @@ def analyze_item(item, matches, settings):
     }
     raw = _post_json(endpoint, payload, settings.get("modelApiKey") or "", timeout)
     content = _extract_content(raw)
-    return _apply_attribution(item, _parse_model_json(content))
+    return _apply_attribution(item, _parse_model_json(content), matches)

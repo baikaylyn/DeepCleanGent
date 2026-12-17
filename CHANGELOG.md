@@ -1,3 +1,11 @@
+## 0.6.4
+- 知识包 v3：条目从 50 扩充到 103 条，新增 AI 编程工具（Claude Code、Gemini CLI、Qwen Code、OpenCode、Aider、Windsurf、Kiro、Zed）、语言/版本管理工具（Bun、Deno、Volta、fnm、asdf、mise、NuGet、dotnet、Composer、RubyGems、Bundler、Go、SwiftPM、Kotlin/Native、node-gyp、LM Studio、AWS/Azure CLI、~/.config、VS Code Insiders、~/.ssh、~/.gnupg）以及 Homebrew、pip、uv、Poetry、go-build、ms-playwright、Electron、CocoaPods、JetBrains、Chrome、Microsoft、Firefox、Spotify、Slack、Discord、ChatGPT、微信、Xcode、Apple Music、Safari、iCloud 等缓存条目。
+- 本地证据新增元数据探测：只读目录内最多 12 个目录 / 3 层内的 `package.json`、`pyproject.toml`、`Cargo.toml`、`go.mod`、`composer.json` 和 `.app/.bundle/Contents/Info.plist`，提取项目名/应用名/bundle id/描述，并写入归属候选（`source=metadata`）；敏感文件名继续跳过、token 等自动脱敏。
+- 本地已知目录约定扩充到 60+ 项，离线也能识别常见开发工具和 AI 工具数据目录。
+- 模型结果证据校验：模型给出的软件名如果没有出现在目录名、路径、本地线索、知识包或归属候选里，自动降级为 low 并标注“模型推测，缺少直接证据”；完全无线索时输出“无法确定（缺少可识别线索）”并给出目录内可见内容。
+- 已安装应用匹配优化：应用显示名精确/包含匹配优先于只在 bundle id 中出现的匹配，修复 `.workbuddy` 被 WebGent 误抢（现在优先匹配 WorkBuddy）。
+- 新增 6 项单测（package.json、Info.plist、pyproject/go.mod 元数据归因、无依据猜测降级、有依据猜测保留、应用名优先匹配），共 29 项单测。
+
 ## 0.6.3
 - Intel Mac 内置模型支持：在 `app/runtime.py` 增加 llama.cpp 官方 macOS x64 运行时（b13171）自动下载与安装，存放于 `~/Library/Application Support/DeepCleanGent/runtime/llama-x64/`，不再要求 Intel 用户切换到 Ollama。
 - 运行时下载增加官方 sha256 校验（arm64/x64 都会校验），x64 线路按镜像优先、失败自动切换；校验不通过自动换线路。

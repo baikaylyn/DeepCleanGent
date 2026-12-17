@@ -7,14 +7,14 @@ DeepCleanGent 复用 ClearGent 的扫描内核，但目标不同：不只判断�
 ## 下载安装
 
 - Release 页面：<https://github.com/baikaylyn/DeepCleanGent/releases/latest>
-- 安装包：`DeepCleanGent-0.6.3.dmg`（macOS 11+，Apple Silicon 使用包内 arm64 运行时，Intel 首次使用自动下载 x64 运行时；模型首次使用在 App 内下载）
+- 安装包：`DeepCleanGent-0.6.4.dmg`（macOS 11+，Apple Silicon 使用包内 arm64 运行时，Intel 首次使用自动下载 x64 运行时；模型首次使用在 App 内下载）
 - 首次打开如遇系统拦阻：右键 App → 打开，或到「系统设置 → 隐私与安全性」允许。
 
-## 当前版本（0.6.3）
+## 当前版本（0.6.4）
 
 - macOS 原生 WKWebView 外壳（`/Applications/DeepCleanGent.app`），内部启动 App 自带的独立 Python 运行时运行本地服务（用户无需另装 Python / Command Line Tools），只监听 `127.0.0.1`。
 - 扫描 ClearGent 的残留 / 缓存 / 大文件位置，并补充主目录顶层隐藏目录（≥30 MB，最多 40 个；跳过 `.Trash` / `.ssh` / `.git` 等）。
-- 内置知识库 `app/data/knowledge.json`（50 条），按目录名、bundle id、路径和关键词命中并返回匹配理由。
+- 内置知识库 `app/data/knowledge.json`（103 条），按目录名、bundle id、路径和关键词命中并返回匹配理由。
 - 支持从 GitHub Release 的 `manifest.json` 同步知识包（校验 `sha256`），缓存在 `~/Library/Application Support/DeepCleanGent/knowledge/`；默认启动后后台自动检查更新（设置里可关闭），也可手动点「同步知识包」。
 - 本地证据增强：自动提取目录内容名称、非敏感配置线索（token/apiKey 等自动隐藏），并匹配本机已安装应用名和 bundle id，作为「本地线索」展示并交给模型判断归属。
 - 内置本地模型（推荐）：App 自带 llama.cpp 运行时，首次在设置里点一次「下载并启动内置模型」，从国内镜像下载 Qwen2.5-1.5B-Instruct（Q4_K_M，约 1.1 GB，支持断点续传），之后每次启动 App 自动加载；也支持切换为外部 Ollama / llama-server。发送前把本地用户名脱敏成 `~`。
@@ -22,7 +22,9 @@ DeepCleanGent 复用 ClearGent 的扫描内核，但目标不同：不只判断�
 - 候选知识管理：模型分析未命中目录后自动记为候选；设置 →「管理候选」可编辑归属/用途/删除影响/置信度，删除，或一键「合并到本地知识库」（写入 `knowledge/local.json` 立即生效）；也可导出 JSON 合并进 GitHub 知识包仓库。
 - 模型归属增强：要求结合本机应用匹配、目录内容、配置线索和常见目录约定尽量点名具体软件/项目，证据完全不足才标「无法确定」。
 - 未知 bundle id 目录自动归因：`com.apple.*`、`com.tencent.*`、`com.xxx.游戏名` 等自动写明厂商与包名；知识包命中的目录直接把归属、用途和删除影响写进归属卡片。
-- 知识包覆盖常见开发工具、应用缓存和 `~/Library/Caches` 系统缓存（50 条，启动自动同步 GitHub 最新版）。
+- 陌生目录元数据归因：自动检查目录内 3 层内的 `package.json`、`pyproject.toml`、`Cargo.toml`、`go.mod`、`composer.json` 和 `.app/.bundle/Contents/Info.plist`，直接识别项目名/应用名与 bundle id，不依赖知识包也能说清归属。
+- 模型结论证据校验：没有本地证据支撑的模型猜测会降级为 low 并标注“模型推测，缺少直接证据”，不会直接当作确定软件名展示。
+- 知识包覆盖常见开发工具、AI 编程工具、语言包管理器、应用缓存和 `~/Library/Caches` 系统缓存（103 条，启动自动同步 GitHub 最新版）。
 - 自选目录扫描带快速估算上限（约 2 万文件 / 6 层 / 2.5 秒，总 12 秒），自动跳过系统/临时目录，并逐项显示进度。
 - 候选知识同名目录自动加路径哈希，避免不同路径互相覆盖。
 - 软件检查更新：启动后台检查 GitHub 最新 Release，顶部有新版入口，设置里可手动检查并打开发布页。
@@ -78,7 +80,7 @@ cd "/Users/wilkins-/开发台/DeepCleanGent"
 ## 边界与下一步
 
 - 只读分析；删除动作留给 ClearGent 或后续版本单独设计。
-- 知识包仓库 `baikaylyn/DeepCleanGent-Knowledge` 已创建并发布 v1（9 条）；后续在仓库里改 `knowledge.json` 后运行 `./make-release.sh vN` 并创建 Release 即可更新。
+- 知识包仓库 `baikaylyn/DeepCleanGent-Knowledge` 已发布 v2（50 条），当前已扩充为 103 条；后续在仓库里改 `knowledge.json` 后运行 `./make-release.sh vN` 并创建 Release 即可更新。
 - 内置运行时使用 llama.cpp 官方预编译包：Apple Silicon 随 App 提供 arm64（b13375）；Intel Mac 首次点击「下载并启动内置模型」时自动下载官方 x64 包（b13171，约 12MB，保存到 `~/Library/Application Support/DeepCleanGent/runtime/llama-x64/`）。两种架构的压缩包都会校验官方 sha256。
 - 模型档位：默认 Qwen2.5-1.5B-Instruct（约 1.1 GB），可在设置里切换 Qwen2.5-0.5B-Instruct（约 491 MB）；下载前检查磁盘空间，可随时取消并续传。
 - 知识包候选：内置模型解释过、但知识库未命中的目录会自动记为候选；设置里可「管理候选」（编辑/删除/合并到本机知识库）或「导出候选知识包」把 JSON 存到 Downloads，审核后合并进 DeepCleanGent-Knowledge 仓库发布新版本。
