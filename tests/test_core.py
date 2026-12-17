@@ -762,8 +762,26 @@ class TestReport(unittest.TestCase):
             self.assertEqual(res["residueCount"], 1)
             self.assertTrue(os.path.exists(res["path"]))
             self.assertTrue(res["path"].endswith(".md"))
+            self.assertTrue(res.get("htmlPath", "").endswith(".html"))
+            self.assertTrue(os.path.exists(res["htmlPath"]))
+            html_text = open(res["htmlPath"], encoding="utf-8").read()
+            self.assertIn("<!doctype html>", html_text)
+            self.assertIn("DeepCleanGent 只读分析报告", html_text)
+            self.assertIn("OldApp", html_text)
+            self.assertIn('data-filter="not_found"', html_text)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_html_report_escapes_scripts(self):
+        import report
+        items = [{"name": "<script>alert(1)</script>", "path": "/x/<b>", "sizeBytes": 1,
+                  "attributionHint": {"owner": "<img onerror=x>", "basis": "a & b",
+                                      "installStatus": {"state": "not_found", "note": "<i>n</i>"}}}]
+        html_text = report.build_html_report(items, generated_at="2026-12-17 14:00:00")
+        self.assertNotIn("<script>alert(1)</script>", html_text)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html_text)
+        self.assertNotIn("<img onerror=x>", html_text)
+        self.assertIn("a &amp; b", html_text)
 
     def test_report_empty_items_raises(self):
         import report

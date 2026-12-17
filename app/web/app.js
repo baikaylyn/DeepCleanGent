@@ -816,7 +816,8 @@
   async function exportReport() {
     const res = await post("/api/report/export", {});
     if (res.ok) {
-      alert("已导出只读分析报告（共 " + (res.count || 0) + " 项，其中可能残留 " + (res.residueCount || 0) + " 项）：\n" + res.path);
+      alert("已导出只读分析报告（共 " + (res.count || 0) + " 项，其中可能残留 " + (res.residueCount || 0) + " 项）：\n" +
+        "Markdown：" + res.path + (res.htmlPath ? "\n网页版：" + res.htmlPath : ""));
     } else {
       alert("导出失败：" + (res.error || "未知错误"));
     }

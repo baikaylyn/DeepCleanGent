@@ -433,8 +433,8 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     items_now = APP.state.get("items") or []
                     res = report_mod.export(items_now)
-                    self._send_json({"ok": True, "path": res["path"], "count": res["count"],
-                                     "residueCount": res["residueCount"]})
+                    self._send_json({"ok": True, "path": res["path"], "htmlPath": res.get("htmlPath") or "",
+                                     "count": res["count"], "residueCount": res["residueCount"]})
                 except Exception as exc:  # noqa: BLE001
                     self._send_json({"ok": False, "error": str(exc)})
             elif path == "/api/knowledge/candidates/export":
