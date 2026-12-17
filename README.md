@@ -7,14 +7,15 @@ DeepCleanGent 复用 ClearGent 的扫描内核，但目标不同：不只判断�
 ## 下载安装
 
 - Release 页面：<https://github.com/baikaylyn/DeepCleanGent/releases/latest>
-- 安装包：`DeepCleanGent-0.9.0.dmg`（macOS 11+，Apple Silicon 使用包内 arm64 运行时，Intel 首次使用自动下载 x64 运行时；模型首次使用在 App 内下载）
+- 安装包：`DeepCleanGent-0.10.0.dmg`（macOS 11+，Apple Silicon 使用包内 arm64 运行时，Intel 首次使用自动下载 x64 运行时；模型首次使用在 App 内下载）
 - 首次打开如遇系统拦阻：右键 App → 打开，或到「系统设置 → 隐私与安全性」允许。
 
-## 当前版本（0.9.0）
+## 当前版本（0.10.0）
 
 - macOS 原生 WKWebView 外壳（`/Applications/DeepCleanGent.app`），内部启动 App 自带的独立 Python 运行时运行本地服务（用户无需另装 Python / Command Line Tools），只监听 `127.0.0.1`。
 - 扫描 ClearGent 的残留 / 缓存 / 大文件位置，并补充主目录顶层隐藏目录（≥30 MB，最多 40 个；跳过 `.Trash` / `.ssh` / `.git` 等）。
 - 内置知识库 `app/data/knowledge.json`（103 条），按目录名、bundle id、路径和关键词命中并返回匹配理由。
+- 新增 `~/Library/Preferences` 偏好设置文件扫描（`.plist`，≥8 KB，取占用最大的 20 项，默认开启、设置可关闭）；去掉 `.plist` 后缀后按包标识/厂商/已安装应用归因，归入「其他残留」筛选标签。
 - 新增 `~/Library/Logs`、`~/Library/HTTPStorages`、`~/Library/WebKit`、`~/Library/Saved Application State` 其他残留扫描（默认开启，设置可关闭，合计取占用最大的 20 项）；`DiagnosticReports` 自动识别为 macOS 诊断报告，`.savedState` 自动按对应包标识归因。
 - 新增 `~/Library/Containers`（沙盒应用容器）与 `~/Library/Group Containers`（应用共享容器）只读扫描：默认开启，设置里可关闭，各取占用最大的 15 项；自动跳过无应用名的纯 UUID 目录，目录仍按包标识/厂商自动归因。
 - 新增 `~/Library/Application Support` 应用数据扫描（默认开启，设置里可关闭，取占用最大的 20 项；单目录有文件数/深度/时间上限，避免卡顿）。
@@ -29,7 +30,7 @@ DeepCleanGent 复用 ClearGent 的扫描内核，但目标不同：不只判断�
 - 未知 bundle id 目录自动归因：`com.apple.*`、`com.tencent.*`、`com.xxx.游戏名` 等自动写明厂商与包名；知识包命中的目录直接把归属、用途和删除影响写进归属卡片。
 - 陌生目录元数据归因：自动检查目录内 3 层内的 `package.json`、`pyproject.toml`、`Cargo.toml`、`go.mod`、`composer.json` 和 `.app/.bundle/Contents/Info.plist`，直接识别项目名/应用名与 bundle id，不依赖知识包也能说清归属。
 - 模型结论证据校验：没有本地证据支撑的模型猜测会降级为 low 并标注“模型推测，缺少直接证据”，不会直接当作确定软件名展示。
-- 知识包覆盖常见开发工具、AI 编程工具、语言包管理器、应用缓存和 `~/Library/Caches` 系统缓存（104 条，启动自动同步 GitHub 最新版）。
+- 知识包覆盖常见开发工具、AI 编程工具、语言包管理器、应用缓存和 `~/Library/Caches` 系统缓存（109 条，启动自动同步 GitHub 最新版）。
 - 自选目录扫描带快速估算上限（约 2 万文件 / 6 层 / 2.5 秒，总 12 秒），自动跳过系统/临时目录，并逐项显示进度。
 - 候选知识同名目录自动加路径哈希，避免不同路径互相覆盖。
 - 软件检查更新：启动后台检查 GitHub 最新 Release，顶部有新版入口，设置里可手动检查并打开发布页。

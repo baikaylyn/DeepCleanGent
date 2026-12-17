@@ -507,6 +507,8 @@ def probe_item(item, apps=None):
         name = os.path.basename(path.rstrip(os.sep)) if path else ""
     if name.endswith(".savedState"):
         name = name[:-len(".savedState")]
+    if name.endswith(".plist"):
+        name = name[:-len(".plist")]
     hints = []
     if apps is None:
         apps = installed_apps()
@@ -545,6 +547,8 @@ def reverse_dns_attribution(item_name, listing=""):
     probe = base
     if probe.endswith(".savedState"):
         probe = probe[:-len(".savedState")]
+    if probe.endswith(".plist"):
+        probe = probe[:-len(".plist")]
     if probe.lower().startswith("group."):
         probe = probe.split(".", 1)[1]
     elif re.match(r"^[A-Z0-9]{10}\.", probe):
@@ -610,6 +614,8 @@ def _build_attribution(item, apps, hints):
         name = os.path.basename(path.rstrip(os.sep)) if path else ""
     if name.endswith(".savedState"):
         name = name[:-len(".savedState")]
+    if name.endswith(".plist"):
+        name = name[:-len(".plist")]
     listing = _listing_line(hints)
     matched = match_installed_apps(name, apps)
     if matched:

@@ -1,3 +1,9 @@
+## 0.10.0
+- 新增 `~/Library/Preferences` 偏好设置文件只读扫描：只统计顶层 `.plist` 文件（≥8 KB，取占用最大的 20 项），设置新增 `includePreferences`（默认开启），前端归入「其他残留」筛选标签。
+- `.plist` 归因：本地证据匹配和反向域名识别自动去掉 `.plist` 后缀（如 `com.tencent.xinWeChat.plist` → 腾讯 xinWeChat）；偏好设置条目明确说明是配置文件而非缓存，删除会重置应用设置。
+- 知识包 v5：新增钉钉、115 桌面客户端、FlClash、豆包办公（DoubaoWork）、哔哩哔哩 5 条应用数据/容器/偏好设置条目，共 109 条。
+- 新增偏好设置扫描与 plist 归因测试，共 34 项单测。
+
 ## 0.9.0
 - 扩展只读扫描范围到四个常见 Library 残留位置：`~/Library/Logs`（应用日志）、`~/Library/HTTPStorages`（网络缓存）、`~/Library/WebKit`（WebKit 应用数据）、`~/Library/Saved Application State`（窗口恢复状态）；新增设置 `includeLibraryExtras`（默认开启）和左侧「其他残留」筛选标签，合计取占用最大的 20 项（≥1 MB，单目录 8000 文件 / 3 层 / 0.5 秒，总耗时上限 8 秒）。
 - 窗口恢复状态归因：自动去掉 `.savedState` 后缀再按包标识/已安装应用/知识包归因（如 `com.tencent.xinWeChat.savedState` → 腾讯 xinWeChat）。

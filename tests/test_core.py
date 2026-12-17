@@ -569,6 +569,29 @@ class TestScanScope(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_preferences_scan_and_plist_attribution(self):
+        import deep_engine
+        import local_evidence
+        tmp = tempfile.mkdtemp()
+        try:
+            for name, size in [("com.tencent.xinWeChat.plist", 3000), ("com.apple.dock.plist", 2000),
+                               ("tiny.plist", 50), ("notes.txt", 4000)]:
+                with open(os.path.join(tmp, name), "wb") as fh:
+                    fh.write(b"p" * size)
+            items = deep_engine.scan_preferences(root=tmp, limit=2, min_bytes=100)
+            self.assertEqual(len(items), 2)
+            self.assertEqual(items[0]["path"], os.path.join(tmp, "com.tencent.xinWeChat.plist"))
+            self.assertEqual(items[0]["location"], "libraryPreferences")
+            self.assertEqual(items[0]["kind"], "偏好设置文件")
+            self.assertTrue(items[0]["name"].startswith("Preferences/"))
+            local_evidence.enrich_item(items[0], apps=[])
+            attr = items[0].get("attributionHint") or {}
+            self.assertEqual(attr.get("source"), "reverseDns")
+            self.assertIn("腾讯", attr.get("owner") or "")
+            self.assertNotIn("plist", (attr.get("owner") or "").lower())
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
     def test_extra_dirs_and_settings(self):
         import deep_engine
         import store
@@ -619,6 +642,8 @@ class TestScanScope(unittest.TestCase):
             self.assertTrue(store.DEFAULT_SETTINGS["includeContainers"])
             self.assertIn("includeLibraryExtras", store.DEFAULT_SETTINGS)
             self.assertTrue(store.DEFAULT_SETTINGS["includeLibraryExtras"])
+            self.assertIn("includePreferences", store.DEFAULT_SETTINGS)
+            self.assertTrue(store.DEFAULT_SETTINGS["includePreferences"])
         finally:
             deep_engine.EXTRA_SCAN_MAX_FILES = old_max
             shutil.rmtree(tmp, ignore_errors=True)

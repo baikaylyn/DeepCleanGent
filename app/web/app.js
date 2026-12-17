@@ -72,7 +72,7 @@
       if (state.filter === "caches" && it.location !== "libraryCaches") return false;
       if (state.filter === "appsupport" && it.location !== "libraryAppSupport") return false;
       if (state.filter === "containers" && it.location !== "libraryContainers" && it.location !== "libraryGroupContainers") return false;
-      if (state.filter === "extras" && it.location !== "libraryExtras") return false;
+      if (state.filter === "extras" && it.location !== "libraryExtras" && it.location !== "libraryPreferences") return false;
       if (!q) return true;
       return [it.name, it.path, it.kind, it.whatItIs].join(" ").toLowerCase().includes(q);
     });
@@ -675,6 +675,7 @@
     $("includeAppSupportInput").checked = s.includeAppSupport !== false;
     $("includeContainersInput").checked = s.includeContainers !== false;
     $("includeLibraryExtrasInput").checked = s.includeLibraryExtras !== false;
+    $("includePreferencesInput").checked = s.includePreferences !== false;
     $("extraScanDirsInput").value = (s.extraScanDirs || []).join("\n");
     renderUpdateUI();
     $("knowledgeNoticeHint").textContent = (state.data && state.data.knowledgeNotice) || "知识包会在启动时后台自动检查更新。";
@@ -768,6 +769,7 @@
       includeAppSupport: $("includeAppSupportInput").checked,
       includeContainers: $("includeContainersInput").checked,
       includeLibraryExtras: $("includeLibraryExtrasInput").checked,
+      includePreferences: $("includePreferencesInput").checked,
       extraScanDirs: $("extraScanDirsInput").value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean),
       modelTimeout: Number($("modelTimeoutInput").value || 90),
       modelApiKey: $("modelKeyInput").value,

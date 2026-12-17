@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.17.4",
+  "version": "2026.12.17.5",
   "updatedAt": "2026-12-17",
   "entries": [
     {
@@ -1998,6 +1998,109 @@
       "purpose": "腾讯微信开发者工具保存的小程序项目缓存、登录状态、编辑器缓存与调试数据目录，供开发和预览微信小程序使用。",
       "deleteImpact": "属于开发工具数据；删除后需要重新登录并重建项目缓存与本地设置，不会删除你通过工具创建的源码项目（源码通常保存在你自己的项目目录）。",
       "confidence": "high",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "dingtalk-data",
+      "title": "钉钉应用数据与容器",
+      "dirNames": [
+        "DingTalk",
+        "5ZSL2CJU2T.com.dingtalk.mac"
+      ],
+      "pathContains": [
+        "com.dingtalk.mac"
+      ],
+      "keywords": [
+        "钉钉",
+        "dingtalk"
+      ],
+      "owner": "钉钉（DingTalk）",
+      "purpose": "钉钉桌面客户端保存的账号配置、聊天缓存、文件与沙盒容器数据。",
+      "deleteImpact": "删除后需要重新登录并重新同步聊天记录与文件缓存；聊天记录云端通常还在，但本地资料会需要重新下载。",
+      "confidence": "high",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "life115-data",
+      "title": "115 网盘客户端应用数据",
+      "dirNames": [
+        "Life115",
+        "com.115.life.mac.plist"
+      ],
+      "pathContains": [
+        "com.115.life.mac"
+      ],
+      "keywords": [
+        "115",
+        "115生活",
+        "115网盘"
+      ],
+      "owner": "115（115生活桌面客户端，bundle id com.115.life.mac）",
+      "purpose": "115 桌面客户端保存的文件列表缓存、传输记录、日志与偏好设置。",
+      "deleteImpact": "删除后需要重新登录 115 并重新拉取文件列表；不会删除云端文件，但未完成的本地传输记录可能丢失。",
+      "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "flclash-data",
+      "title": "FlClash 代理客户端应用数据",
+      "dirNames": [
+        "com.follow.clash"
+      ],
+      "pathContains": [
+        "com.follow.clash"
+      ],
+      "keywords": [
+        "FlClash",
+        "clash"
+      ],
+      "owner": "FlClash（代理客户端）",
+      "purpose": "FlClash 保存的代理配置、订阅缓存、日志与偏好设置。",
+      "deleteImpact": "删除后会丢失本地订阅配置与规则，需要重新导入订阅才能继续使用。",
+      "confidence": "high",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "doubaowork-data",
+      "title": "豆包办公（DoubaoWork）本机数据",
+      "dirNames": [
+        "DoubaoWork"
+      ],
+      "pathContains": [
+        "DoubaoWork"
+      ],
+      "keywords": [
+        "DoubaoWork",
+        "豆包办公"
+      ],
+      "owner": "豆包办公（DoubaoWork）",
+      "purpose": "豆包办公桌面端保存的本地会话、工作区数据、缓存与设置。",
+      "deleteImpact": "删除后会丢失本地工作区缓存和未同步的本地数据，需要重新登录并重新同步。",
+      "confidence": "high",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "bilibili-data",
+      "title": "哔哩哔哩客户端应用数据",
+      "dirNames": [
+        "bilibili"
+      ],
+      "pathContains": [
+        "bilibili"
+      ],
+      "keywords": [
+        "bilibili",
+        "哔哩哔哩"
+      ],
+      "owner": "哔哩哔哩（bilibili 桌面客户端）",
+      "purpose": "哔哩哔哩桌面客户端保存的登录状态、视频缓存、设置与日志。",
+      "deleteImpact": "删除后需要重新登录，本地视频缓存与设置会丢失；收藏与账号数据在云端不受影响。",
+      "confidence": "medium",
       "source": "github",
       "updatedAt": "2026-12-17"
     }

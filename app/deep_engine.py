@@ -32,6 +32,8 @@ LIBRARY_EXTRAS_MIN_BYTES = 1 * 1024 * 1024
 LIBRARY_EXTRAS_LIMIT = 20
 LIBRARY_EXTRAS_DIR_SECONDS = 0.5
 LIBRARY_EXTRAS_TOTAL_SECONDS = 8.0
+PREFERENCES_MIN_BYTES = 8 * 1024
+PREFERENCES_LIMIT = 20
 
 
 def _hidden_item(entry, size):
@@ -403,6 +405,59 @@ def scan_library_extras(roots=None, limit=LIBRARY_EXTRAS_LIMIT, min_bytes=LIBRAR
         for size, root_name, entry, path, truncated, files in found[:limit]
     ]
 
+
+def _preference_item(entry, size, path):
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        mtime = 0
+    return {
+        "id": path,
+        "name": "Preferences/" + entry,
+        "path": path,
+        "location": "libraryPreferences",
+        "locationTitle": "Library/Preferences 应用偏好设置",
+        "locationShort": "偏好设置",
+        "sizeBytes": size,
+        "mtime": mtime,
+        "risk": "caution",
+        "kind": "偏好设置文件",
+        "whatItIs": (
+            "这是 ~/Library/Preferences 下的偏好设置文件「%s」，大小 %s。它保存对应应用的设置项"
+            "（开关、账户偏好、窗口位置等），是配置文件而不是缓存文件。"
+            % (entry, large._human(size))
+        ),
+        "whyLeft": (
+            "由对应应用通过 macOS 偏好设置系统写入；卸载应用后可能残留。"
+            "删除会重置该应用的设置，本软件只读分析，不会自动删除。"
+        ),
+        "confidence": "low",
+        "relatedApp": "",
+        "evidence": ["%s · 文件大小" % large._human(size), path],
+    }
+
+
+def scan_preferences(root=None, limit=PREFERENCES_LIMIT, min_bytes=PREFERENCES_MIN_BYTES):
+    """只读统计 ~/Library/Preferences 顶层 .plist 偏好设置文件，按体积取最大的若干项。"""
+    root = root or os.path.join(HOME, "Library", "Preferences")
+    if not os.path.isdir(root) or os.path.islink(root):
+        return []
+    found = []
+    try:
+        with os.scandir(root) as it:
+            entries = [e for e in it if e.is_file(follow_symlinks=False) and e.name.endswith(".plist")]
+    except OSError:
+        return []
+    for e in entries:
+        try:
+            size = e.stat(follow_symlinks=False).st_size
+        except OSError:
+            continue
+        if size >= min_bytes:
+            found.append((e.name, size, e.path))
+    found.sort(key=lambda x: -x[1])
+    return [_preference_item(name, size, path) for name, size, path in found[:limit]]
+
 EXTRA_SCAN_MAX_FILES = 20000
 EXTRA_SCAN_MAX_DEPTH = 6
 EXTRA_SCAN_MAX_SECONDS = 2.5
@@ -691,6 +746,17 @@ def run_scan(manager, kb):
             except Exception:  # noqa: BLE001
                 extras = []
             for it in extras:
+                if it.get("path") not in existing:
+                    items.append(it)
+                    existing.add(it.get("path"))
+
+        if settings.get("includePreferences", True):
+            manager.update_state(status="正在只读分析 Library/Preferences 偏好设置文件…", progress=0.895)
+            try:
+                prefs = scan_preferences()
+            except Exception:  # noqa: BLE001
+                prefs = []
+            for it in prefs:
                 if it.get("path") not in existing:
                     items.append(it)
                     existing.add(it.get("path"))

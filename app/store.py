@@ -29,6 +29,7 @@ DEFAULT_SETTINGS = {
     "includeAppSupport": True,
     "includeContainers": True,
     "includeLibraryExtras": True,
+    "includePreferences": True,
     "extraScanDirs": [],
 }
 
