@@ -72,6 +72,8 @@
       <p class="hint">填写 GitHub Release 的 manifest.json 地址，或直接填写知识包 JSON 的 raw 地址。同步后会校验并保存到本机。</p>
       <label>Manifest 地址</label>
       <input id="manifestUrlInput" class="input" placeholder="https://github.com/…/manifest.json">
+      <label class="check-line"><input type="checkbox" id="autoSyncKnowledgeInput"> 启动时自动检查知识包更新（后台进行，不阻塞界面）</label>
+      <div id="knowledgeNoticeHint" class="hint">知识包会在启动时后台自动检查更新。</div>
       <div class="candidate-row">
         <span id="candidateCountHint" class="hint">候选知识：读取中…</span>
         <span class="candidate-row-actions">

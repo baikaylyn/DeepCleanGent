@@ -7,6 +7,7 @@ import time
 
 import core
 import large
+import local_evidence
 
 HOME = core.HOME
 
@@ -88,7 +89,15 @@ def scan_hidden_dirs(limit=40):
 
 
 def enrich_with_knowledge(items, kb):
+    try:
+        apps = local_evidence.installed_apps()
+    except Exception:  # noqa: BLE001
+        apps = []
     for item in items:
+        try:
+            local_evidence.enrich_item(item, apps=apps)
+        except Exception:  # noqa: BLE001
+            item.setdefault("localHints", [])
         try:
             matches = kb.lookup(
                 item.get("name") or "",
@@ -134,7 +143,7 @@ def run_scan(manager, kb):
                 items.append(it)
                 existing.add(it.get("path"))
 
-        manager.update_state(status="正在匹配知识包…", progress=0.92)
+        manager.update_state(status="正在提取本地线索并匹配知识包…", progress=0.92)
         enrich_with_knowledge(items, kb)
         items.sort(key=lambda x: (not x.get("needsDeep"), -(x.get("sizeBytes") or 0)))
 

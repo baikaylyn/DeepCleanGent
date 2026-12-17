@@ -24,6 +24,7 @@ DEFAULT_SETTINGS = {
     "modelApiKey": "",
     "modelEnabled": True,
     "modelTimeout": 90,
+    "autoSyncKnowledge": True,
 }
 
 

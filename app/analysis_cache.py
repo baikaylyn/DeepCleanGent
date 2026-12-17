@@ -54,6 +54,8 @@ def key_for(item, matches, model_key):
         "mtime": item.get("mtime") or 0,
         "kind": str(item.get("kind") or ""),
         "whatItIs": str(item.get("whatItIs") or ""),
+        "localHints": [str(h) for h in (item.get("localHints") or [])],
+        "attribution": item.get("attributionHint") or {},
         "matches": match_key,
         "model": str(model_key or ""),
     }

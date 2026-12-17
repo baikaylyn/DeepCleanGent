@@ -114,8 +114,10 @@
     const count = (kb.entryCount != null ? kb.entryCount : 0);
     const version = kb.version || "内置";
     kbBadge.textContent = "知识包：" + version + " · " + count + " 条";
-    kbBadge.title = kb.source || "";
+    kbBadge.title = [kb.source || "", d.knowledgeNotice || ""].filter(Boolean).join("\n");
     kbBadge.className = "badge" + (kb.synced ? " ok" : "");
+    const noticeEl = $("knowledgeNoticeHint");
+    if (noticeEl) noticeEl.textContent = d.knowledgeNotice || "知识包会在启动时后台自动检查更新。";
     $("statusText").textContent = d.status || "准备就绪";
     $("progressBar").style.width = Math.round((Number(d.progress || 0)) * 100) + "%";
     const total = items().reduce((a, it) => a + Number(it.sizeBytes || 0), 0);
@@ -299,7 +301,7 @@
             '<div class="k">这是什么</div><div class="v">' + esc(it.whatItIs || "暂无说明") + '</div>' +
             '<div class="k">为什么留着</div><div class="v">' + esc(it.whyLeft || "暂无说明") + '</div>' +
           '</div>' +
-          (ev.length ? '<ul class="evidence-list">' + ev.slice(0, 10).map((x) => '<li>' + esc(x) + '</li>').join("") + '</ul>' : '') +
+          (ev.length ? '<ul class="evidence-list">' + ev.slice(0, 14).map((x) => '<li>' + esc(x) + '</li>').join("") + '</ul>' : '') +
         '</div>' +
       '</div>' +
 
@@ -642,6 +644,8 @@
     $("modelNameInput").value = s.modelName || "";
     $("modelTimeoutInput").value = s.modelTimeout || 90;
     $("modelEnabledInput").checked = !!s.modelEnabled;
+    $("autoSyncKnowledgeInput").checked = s.autoSyncKnowledge !== false;
+    $("knowledgeNoticeHint").textContent = (state.data && state.data.knowledgeNotice) || "知识包会在启动时后台自动检查更新。";
     $("modelKeyInput").value = "";
     $("modelKeyInput").placeholder = s.hasApiKey ? "已保存 Key（留空不修改）" : "本地服务通常不需要";
     applyModelModeUI();
@@ -658,6 +662,7 @@
       modelEndpoint: $("modelEndpointInput").value.trim(),
       modelName: $("modelNameInput").value.trim(),
       modelEnabled: $("modelEnabledInput").checked,
+      autoSyncKnowledge: $("autoSyncKnowledgeInput").checked,
       modelTimeout: Number($("modelTimeoutInput").value || 90),
       modelApiKey: $("modelKeyInput").value,
     });

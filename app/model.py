@@ -10,26 +10,30 @@ from __future__ import annotations
 import json
 import os
 import socket
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
-SYSTEM_PROMPT = """你是 DeepCleanGent 的目录归属分析助手。你只能根据用户提供的本地证据和知识库条目判断，不能凭空编造软件名或用途。
+SYSTEM_PROMPT = """你是 DeepCleanGent 的目录归属分析助手。你只能根据用户提供的本地证据、本地线索和知识库条目判断，不能凭空编造软件名或用途。
 请用简体中文输出一个 JSON 对象，不要输出 Markdown 代码块或多余文字。字段固定为：
 {
-  "owner": "这个目录属于哪个软件/工具；无法确定就写「无法确定」",
-  "purpose": "它是什么东西、用来做什么，60-160字",
-  "whyLeft": "为什么卸载后还在，或由哪个工具在什么时候创建，40-120字",
+  "owner": "这个目录属于哪个具体软件/工具/项目，尽量写出产品名，例如「Trae CN」「OpenAI Codex」「Wine」「联通云盘」；实在没有线索才写「无法确定」",
+  "purpose": "它是什么东西、是哪个软件用来做什么的，60-160字，必须点名软件/项目",
+  "whyLeft": "为什么卸载后还在，或由哪个软件/工具在什么时候创建，40-120字",
   "deleteImpact": "删掉会怎样、是否可再生、建议保留还是可清理，40-120字",
   "confidence": "high / medium / low 之一",
   "basis": ["依据1", "依据2"],
   "needsMoreEvidence": true 或 false
 }
 规则：
-1. 优先采用知识库条目和本地证据里明确写出的软件名、路径和日志线索；
-2. 内部代号（例如 wocloud）如果有日志路径或知识库给出真实应用名，要用真实应用名；
-3. 证据不足时 confidence 必须是 low 或 medium，并在 basis 里说明缺什么，禁止硬猜；
-4. 不要给出自动删除指令，只说明删除影响。"""
+1. 优先采用知识库条目和本地线索里明确写出的软件名、路径、已安装应用匹配、配置文件线索；能点名具体软件或项目就必须点名，不能只写「某个工具」或泛泛的「开发工具」；
+2. 如果本地线索里出现「本机已安装应用匹配」，必须直接采用该应用名作为 owner，并在 basis 中说明匹配依据；
+3. 如果目录名或目录内文件名符合知名软件/工具的常见数据目录约定（例如 .codex → OpenAI Codex、.wine → Wine、.gradle → Gradle、.npm → npm、.minimax → MiniMax），可以点名该软件，confidence 用 medium，并在 basis 里说明是「目录名/文件结构约定」依据；
+4. 内部代号（例如 wocloud）如果有日志路径、已安装应用或知识库给出真实应用名，要用真实应用名；
+5. 只有在目录名、目录内容、已安装应用和知识库都完全没有可对应线索时，才允许写「无法确定」，confidence 必须是 low，并在 basis 里说明还缺什么线索（例如需要查看哪个配置文件的哪一行）；
+6. 证据不足时 confidence 用 low 或 medium，禁止硬猜不存在的软件名；
+7. 不要给出自动删除指令，只说明删除影响。"""
 
 
 def endpoint_url(endpoint):
@@ -98,6 +102,14 @@ def _redact(text):
     return s
 
 
+def _is_placeholder(text):
+    s = str(text or "")
+    return any(x in s for x in (
+        "单凭目录名还不能确定", "可能是开发工具、运行时或应用", "无法确定",
+        "这是主目录下的隐藏目录", "单凭目录名",
+    ))
+
+
 def build_payload(item, matches):
     evidence = item.get("evidence") or []
     if not isinstance(evidence, list):
@@ -112,19 +124,44 @@ def build_payload(item, matches):
             "confidence": m.get("confidence"),
             "matchReasons": m.get("matchReasons") or [],
         })
+    hints = item.get("localHints") or []
+    if not isinstance(hints, list):
+        hints = [str(hints)]
+    what = _redact(item.get("whatItIs"))
+    why = _redact(item.get("whyLeft"))
+    if _is_placeholder(what):
+        what = ""
+    if _is_placeholder(why):
+        why = ""
+    attr = item.get("attributionHint") or {}
+    mtime = item.get("mtime") or 0
+    last_modified = ""
+    try:
+        if mtime:
+            last_modified = time.strftime("%Y-%m-%d %H:%M", time.localtime(float(mtime)))
+    except (TypeError, ValueError, OSError):
+        last_modified = ""
     return {
         "directory": {
             "name": item.get("name"),
             "path": _redact(item.get("path")),
             "kind": item.get("kind"),
             "sizeBytes": item.get("sizeBytes"),
+            "lastModified": last_modified,
             "confidence": item.get("confidence"),
-            "whatItIs": _redact(item.get("whatItIs")),
-            "whyLeft": _redact(item.get("whyLeft")),
-            "evidence": [_redact(x) for x in evidence[:12]],
+            "whatItIs": what,
+            "whyLeft": why,
+            "suggestedOwner": attr.get("owner") or "",
+            "suggestedOwnerBasis": _redact(attr.get("basis") or ""),
+            "suggestedOwnerConfidence": attr.get("confidence") or "",
+            "localHints": [_redact(x) for x in hints[:12]],
+            "evidence": [_redact(x) for x in evidence[:20]],
         },
         "knowledgeBaseMatches": kb,
-        "note": "只能使用以上本地证据和知识库条目；知识库为空或证据不足时请明确标注不确定。",
+        "note": "扫描器原来的 whatItIs/whyLeft 只是未分析前的粗略占位内容，已清空，不要自行编造占位描述。"
+                "请优先使用 suggestedOwner（程序根据本机应用匹配/配置/目录约定算出的候选）；"
+                "suggestedOwner 非空时 owner 必须直接写它，不能写无法确定，purpose 围绕它说明。"
+                "只能使用以上本地证据、本地线索和知识库条目。",
     }
 
 
@@ -215,6 +252,50 @@ def _parse_model_json(content):
     }
 
 
+def _is_generic_owner(owner):
+    s = str(owner or "").strip()
+    if not s or len(s) <= 1:
+        return True
+    return any(x in s for x in (
+        "无法确定", "无法判断", "不能确定", "未知", "不确定", "某个", "某软件",
+        "某工具", "某种", "可能",
+    ))
+
+
+def _apply_attribution(item, parsed):
+    """用本地证据算出的确定候选兜底，避免小模型把明确归属说成无法确定。"""
+    attr = item.get("attributionHint") or {}
+    owner = str(attr.get("owner") or "").strip()
+    if not owner:
+        return parsed
+    conf = str(attr.get("confidence") or "medium").lower()
+    if conf not in ("high", "medium", "low"):
+        conf = "medium"
+    current_owner = parsed.get("owner") or ""
+    combined = (current_owner + " " + (parsed.get("purpose") or "") + " " +
+                " ".join(parsed.get("basis") or []))
+    mentions = owner.lower() in combined.lower()
+    if _is_generic_owner(current_owner) or conf == "high" or mentions:
+        parsed["owner"] = owner
+        rank = {"low": 0, "medium": 1, "high": 2}
+        if rank.get(parsed.get("confidence") or "low", 0) < rank.get(conf, 1) or _is_generic_owner(current_owner):
+            parsed["confidence"] = conf
+        parsed["needsMoreEvidence"] = False
+        b = attr.get("basis") or ""
+        existing_basis = [x for x in (parsed.get("basis") or []) if b and x != b]
+        parsed["basis"] = ([b] if b else []) + existing_basis[:5]
+        # 本地已有确定归属时，用基于本地证据的固定说明，避免小模型编造软件来历
+        parsed["purpose"] = attr.get("purpose") or ("这是「%s」使用的本地数据/配置目录。" % owner)
+        parsed["whyLeft"] = (
+            "由「%s」在本机运行或更新时自动创建，通常退出或卸载后不会自动清理。" % owner
+        )
+        parsed["deleteImpact"] = (
+            "删除后可能影响「%s」的配置、登录状态或本地缓存，可能下次启动重新生成或需要重新登录；"
+            "建议确认不再使用该软件后再清理。" % owner
+        )
+    return parsed
+
+
 def analyze_item(item, matches, settings):
     resolved = resolve_model(settings)
     if resolved["mode"] == "builtin":
@@ -247,4 +328,4 @@ def analyze_item(item, matches, settings):
     }
     raw = _post_json(endpoint, payload, settings.get("modelApiKey") or "", timeout)
     content = _extract_content(raw)
-    return _parse_model_json(content)
+    return _apply_attribution(item, _parse_model_json(content))

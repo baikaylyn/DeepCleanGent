@@ -46,6 +46,7 @@ class AppState:
             "error": None,
         }
         self.scan_thread = None
+        self.knowledge_notice = ""
         self.analysis_results = {}
         self.batch_items = []
         self.batch_thread = None
@@ -66,6 +67,7 @@ class AppState:
         with self.lock:
             out = copy.deepcopy(self.state)
         out["knowledge"] = dict(self.kb.meta)
+        out["knowledgeNotice"] = self.knowledge_notice
         settings = self.settings
         mode = settings.get("modelMode") or "builtin"
         out["modelMode"] = mode
@@ -107,6 +109,39 @@ class AppState:
             )
             self.scan_thread.start()
             return True
+
+    def start_auto_knowledge_sync(self):
+        """应用启动后后台检查知识包更新，不阻塞界面。"""
+        def _worker():
+            time.sleep(1.2)
+            try:
+                settings = store.load_settings()
+                if not settings.get("autoSyncKnowledge", True):
+                    return
+                url = (settings.get("manifestUrl") or "").strip()
+                if not url:
+                    return
+                old_meta = dict(self.kb.meta or {})
+                meta = self.kb.sync(url)
+                old_v = old_meta.get("version")
+                new_v = meta.get("version")
+                updated = old_v != new_v
+                self.knowledge_notice = (
+                    "启动检查：知识包已更新 %s → %s（%s 条，%s）" % (old_v or "未同步", new_v, meta.get("entryCount"), meta.get("syncedAt") or "")
+                    if updated else
+                    "启动检查：知识包已是最新 %s（%s 条，%s）" % (new_v, meta.get("entryCount"), meta.get("syncedAt") or "")
+                )
+                # 如果之前已扫描过，按新知识库刷新匹配结果
+                if updated:
+                    with self.lock:
+                        items = copy.deepcopy(self.state.get("items") or [])
+                    if items:
+                        deep_engine.enrich_with_knowledge(items, self.kb)
+                        items.sort(key=lambda x: (not x.get("needsDeep"), -(x.get("sizeBytes") or 0)))
+                        self.update_state(items=items)
+            except Exception as exc:  # noqa: BLE001
+                self.knowledge_notice = "启动检查知识包失败：%s（可在设置里手动同步）" % exc
+        threading.Thread(target=_worker, daemon=True).start()
 
     def find_item(self, path):
         with self.lock:
@@ -203,7 +238,7 @@ APP = None
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "DeepCleanGent/0.4"
+    server_version = "DeepCleanGent/0.5"
 
     def log_message(self, fmt, *args):
         # 静默常规访问日志，避免终端刷屏
@@ -332,12 +367,20 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 try:
                     meta = APP.kb.sync(url)
-                    self._send_json({"ok": True, "knowledge": meta})
+                    APP.knowledge_notice = "手动同步：知识包 %s（%s 条，%s）" % (
+                        meta.get("version"), meta.get("entryCount"), meta.get("syncedAt") or "")
+                    with APP.lock:
+                        items = copy.deepcopy(APP.state.get("items") or [])
+                    if items:
+                        deep_engine.enrich_with_knowledge(items, APP.kb)
+                        items.sort(key=lambda x: (not x.get("needsDeep"), -(x.get("sizeBytes") or 0)))
+                        APP.update_state(items=items)
+                    self._send_json({"ok": True, "knowledge": meta, "notice": APP.knowledge_notice})
                 except Exception as exc:  # noqa: BLE001
                     self._send_json({"ok": False, "error": str(exc)})
             elif path == "/api/settings":
                 allowed = ("manifestUrl", "modelMode", "builtinModel", "modelEndpoint",
-                           "modelName", "modelEnabled", "modelTimeout")
+                           "modelName", "modelEnabled", "modelTimeout", "autoSyncKnowledge")
                 old = dict(APP.settings)
                 new = dict(old)
                 for k in allowed:
@@ -352,6 +395,7 @@ class Handler(BaseHTTPRequestHandler):
                 if new.get("builtinModel") not in runtime.MODEL_SPECS:
                     new["builtinModel"] = runtime.DEFAULT_MODEL_KEY
                 new["modelEnabled"] = bool(new.get("modelEnabled"))
+                new["autoSyncKnowledge"] = bool(new.get("autoSyncKnowledge"))
                 try:
                     new["modelTimeout"] = max(5, min(300, int(new.get("modelTimeout") or 90)))
                 except (TypeError, ValueError):
@@ -455,6 +499,10 @@ def main():
         except Exception:  # noqa: BLE001
             pass
     APP = AppState()
+    try:
+        APP.start_auto_knowledge_sync()
+    except Exception:  # noqa: BLE001
+        pass
     # 模型已经下载过时自动启动，让内置模型像本机常驻小助手一样可用；
     # 首次使用仍需用户在设置里确认下载约 1.1 GB 的模型。
     try:

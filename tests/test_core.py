@@ -78,12 +78,40 @@ class TestModel(unittest.TestCase):
 
     def test_builtin_mode_requires_running_model(self):
         # 未启动内置模型时应给出明确中文提示，而不是去连外部接口
-        try:
-            model.analyze_item({"name": "x", "path": "/tmp/x"}, [],
-                               {"modelMode": "builtin", "modelEnabled": True})
-            self.fail("应抛出未启动提示")
-        except RuntimeError as exc:
-            self.assertIn("内置", str(exc))
+        from unittest import mock
+        import runtime
+        with mock.patch.object(runtime, "status", return_value={"state": "stopped"}):
+            try:
+                model.analyze_item({"name": "x", "path": "/tmp/x"}, [],
+                                   {"modelMode": "builtin", "modelEnabled": True})
+                self.fail("应抛出未启动提示")
+            except RuntimeError as exc:
+                self.assertIn("内置", str(exc))
+
+    def test_apply_attribution_promotes_local_owner(self):
+        item = {
+            "name": ".trae", "path": "/tmp/.trae",
+            "attributionHint": {
+                "owner": "Trae CN", "confidence": "high",
+                "basis": "本机已安装应用匹配：Trae CN",
+                "purpose": "这是「Trae CN」在本机生成或使用的数据/配置目录。",
+            },
+        }
+        parsed = {
+            "owner": "无法确定", "purpose": "无法确定",
+            "whyLeft": "无法确定", "deleteImpact": "无法确定",
+            "confidence": "low", "basis": [], "needsMoreEvidence": True,
+        }
+        out = model._apply_attribution(item, parsed)
+        self.assertEqual(out["owner"], "Trae CN")
+        self.assertEqual(out["confidence"], "high")
+        self.assertFalse(out["needsMoreEvidence"])
+        self.assertIn("Trae CN", out["purpose"])
+        self.assertIn("Trae CN", out["deleteImpact"])
+        # 没有本地候选时保持模型原始结论
+        raw = {"owner": "无法确定", "purpose": "", "whyLeft": "", "deleteImpact": "",
+               "confidence": "low", "basis": [], "needsMoreEvidence": True}
+        self.assertEqual(model._apply_attribution({}, raw)["owner"], "无法确定")
 
     def test_analyze_with_mock_local_server(self):
         answer = {
@@ -220,6 +248,51 @@ class TestCandidatesManage(unittest.TestCase):
             knowledge_mod.META_PATH = old_meta
             knowledge_mod.BUNDLED_PATH = old_bundled
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+class TestLocalEvidence(unittest.TestCase):
+    def test_probe_collects_listing_config_and_app_match(self):
+        import local_evidence
+        tmp = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(tmp, "plugins"))
+            with open(os.path.join(tmp, "config.toml"), "w", encoding="utf-8") as fh:
+                fh.write('model_provider = "openai"\nservice = "Codex CLI"\n')
+            with open(os.path.join(tmp, "auth.json"), "w", encoding="utf-8") as fh:
+                fh.write('{"token":"SHOULD_NOT_APPEAR"}')
+            apps = [{
+                "name": "Trae CN", "bundleId": "cn.trae.cn",
+                "nameKey": "traecn", "bundleKey": "cntraecn", "path": "/Applications/Trae CN.app",
+            }]
+            item = {"name": ".trae", "path": tmp}
+            hints = local_evidence.probe_item(item, apps=apps)
+            joined = "\n".join(hints)
+            self.assertIn("Trae CN", joined)
+            self.assertIn("bundle id：cn.trae.cn", joined)
+            self.assertIn("目录内容", joined)
+            self.assertIn("config.toml", joined)
+            self.assertIn("Codex CLI", joined)
+            self.assertNotIn("SHOULD_NOT_APPEAR", joined)
+            local_evidence.enrich_item(item, apps=apps)
+            self.assertTrue(item["localHints"])
+            self.assertEqual(item["evidence"][0], item["localHints"][0])
+            self.assertEqual(item["attributionHint"]["owner"], "Trae CN")
+            self.assertEqual(item["attributionHint"]["source"], "installedApp")
+            # 幂等：重复 enrich 不应重复堆叠相同线索
+            count_before = len(item["evidence"])
+            local_evidence.enrich_item(item, apps=apps)
+            self.assertEqual(len(item["evidence"]), count_before)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_cache_key_changes_with_local_hints(self):
+        import analysis_cache
+        base = {"name": ".x", "path": "/tmp/.x", "sizeBytes": 1, "mtime": 1}
+        k1 = analysis_cache.key_for(dict(base, localHints=[]), [], "m")
+        k2 = analysis_cache.key_for(dict(base, localHints=["本机已安装应用匹配：X"]), [], "m")
+        self.assertNotEqual(k1, k2)
+        self.assertIn("autoSyncKnowledge", __import__("store").DEFAULT_SETTINGS)
+        self.assertTrue(__import__("store").DEFAULT_SETTINGS["autoSyncKnowledge"])
 
 
 class TestAnalysisCache(unittest.TestCase):
