@@ -73,6 +73,7 @@
       if (state.filter === "appsupport" && it.location !== "libraryAppSupport") return false;
       if (state.filter === "containers" && it.location !== "libraryContainers" && it.location !== "libraryGroupContainers") return false;
       if (state.filter === "extras" && it.location !== "libraryExtras" && it.location !== "libraryPreferences") return false;
+      if (state.filter === "residue" && (((it.attributionHint || {}).installStatus || {}).state !== "not_found")) return false;
       if (!q) return true;
       return [it.name, it.path, it.kind, it.whatItIs].join(" ").toLowerCase().includes(q);
     });
@@ -203,7 +204,8 @@
         '<span class="dot' + dot + '"></span>' +
         '<div class="item-main">' +
           '<div class="item-name">' + esc(it.name) + '</div>' +
-          '<div class="item-kind">' + esc((it.attributionHint && it.attributionHint.owner) ? it.attributionHint.owner : (it.kind || "未分类")) + '</div>' +
+          '<div class="item-kind">' + esc((it.attributionHint && it.attributionHint.owner) ? it.attributionHint.owner : (it.kind || "未分类")) +
+            ((((it.attributionHint || {}).installStatus || {}).state === "not_found") ? ' · 可能已卸载' : '') + '</div>' +
         '</div>' +
         '<div class="item-size">' + human(it.sizeBytes) + '</div>' +
       '</div>';
@@ -810,6 +812,15 @@
     refresh();
   }
 
+  async function exportReport() {
+    const res = await post("/api/report/export", {});
+    if (res.ok) {
+      alert("已导出只读分析报告（共 " + (res.count || 0) + " 项，其中可能残留 " + (res.residueCount || 0) + " 项）：\n" + res.path);
+    } else {
+      alert("导出失败：" + (res.error || "未知错误"));
+    }
+  }
+
   async function cancelBuiltinDownload() {
     const res = await post("/api/model/cancel", {});
     if (res.runtime) updateBuiltinUI(res.runtime);
@@ -819,6 +830,7 @@
   $("scanBtn").addEventListener("click", startScan);
   $("syncBtn").addEventListener("click", syncKnowledge);
   $("batchBtn").addEventListener("click", startBatchAnalyze);
+  $("exportReportBtn").addEventListener("click", exportReport);
   $("batchCancelBtn").addEventListener("click", cancelBatchAnalyze);
   $("manageCandidatesBtn").addEventListener("click", openCandidates);
   $("closeCandidates").addEventListener("click", closeCandidates);

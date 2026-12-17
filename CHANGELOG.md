@@ -1,3 +1,9 @@
+## 0.12.0
+- 新增左侧「可能残留」筛选标签：只展示 `attributionHint.installStatus.state == not_found` 的条目，并在列表副标题追加「· 可能已卸载」提示。
+- 新增只读分析报告导出：`app/report.py` 按「可能残留 / 本机已安装应用相关数据 / macOS 系统组件 / 项目与应用元数据 / 尚未确认归属」分组生成 Markdown 报告（含大小、类型、位置、归属、用途、关联软件状态、删除影响与路径），顶部「导出报告」按钮写入 Downloads（`DeepCleanGent-分析报告-时间.md`），接口 `POST /api/report/export`。
+- 新增报告分组与导出单测（含空结果报错），共 37 项单测。
+- 修复 `/api/settings` 处理分支缩进错误：此前保存设置会误报异常或落到导出路由，导致应用数据/容器/偏好设置等开关无法生效。
+
 ## 0.11.0
 - 归属卡片新增「关联软件状态」：`local_evidence._installation_status()` / `annotate_installation()` 在本地归属与知识包覆盖之后，统一标注 `installed`（本机已安装，并显示应用路径）、`system`（macOS 系统组件）、`not_found`（本机已安装应用列表未找到同名软件，可能已卸载/名称不同/命令行工具）、`project`（来自项目/应用元数据）。
 - 严格别名匹配：`_owner_aliases()` / `_match_owner_to_app()` 提取软件名主名和括号内别名（去掉「桌面客户端/客户端/mac」等后缀），只在名称相等、应用名包含别名或带厂商前缀时匹配，修复「微信开发者工具」误配到 WeChat 的问题，改为匹配 wechatwebdevtools。

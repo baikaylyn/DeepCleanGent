@@ -729,6 +729,41 @@ class TestUpdater(unittest.TestCase):
             srv.server_close()
 
 
+class TestReport(unittest.TestCase):
+    def test_report_groups_and_export(self):
+        import report
+        items = [
+            {"name": "Application Support/OldApp", "path": "/x/OldApp", "sizeBytes": 2048,
+             "kind": "应用数据目录", "locationTitle": "Library/Application Support 应用数据",
+             "attributionHint": {"owner": "OldApp", "confidence": "high", "purpose": "旧应用数据",
+                                 "installStatus": {"state": "not_found", "note": "本机未找到同名软件"}}},
+            {"name": "Application Support/RunningApp", "path": "/x/RunningApp", "sizeBytes": 1024,
+             "attributionHint": {"owner": "RunningApp", "confidence": "high",
+                                 "installStatus": {"state": "installed", "note": "本机已安装「RunningApp」"}}},
+            {"name": "unknown", "path": "/x/unknown", "sizeBytes": 512},
+        ]
+        text = report.build_report(items, generated_at="2026-12-17 14:00:00")
+        self.assertIn("条目总数：3", text)
+        self.assertIn("可能残留（本机未找到已安装应用）：1", text)
+        self.assertLess(text.index("## 可能残留"), text.index("## 本机已安装应用相关数据"))
+        self.assertIn("### Application Support/OldApp", text)
+        self.assertIn("关联软件状态：本机未找到同名软件", text)
+        tmp = tempfile.mkdtemp()
+        try:
+            res = report.export(items, dest_dir=tmp)
+            self.assertEqual(res["count"], 3)
+            self.assertEqual(res["residueCount"], 1)
+            self.assertTrue(os.path.exists(res["path"]))
+            self.assertTrue(res["path"].endswith(".md"))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_report_empty_items_raises(self):
+        import report
+        with self.assertRaises(RuntimeError):
+            report.export([])
+
+
 class TestAnalysisCache(unittest.TestCase):
     def test_second_call_uses_cache_and_force_refreshes(self):
         import analysis_cache

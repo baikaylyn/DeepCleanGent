@@ -26,6 +26,7 @@ import deep_engine  # noqa: E402
 import deep_analyze  # noqa: E402
 import runtime  # noqa: E402
 import candidates  # noqa: E402
+import report as report_mod  # noqa: E402
 import updater  # noqa: E402
 
 WEB_DIR = os.path.join(HERE, "web")
@@ -405,29 +406,37 @@ class Handler(BaseHTTPRequestHandler):
                 new["modelEnabled"] = bool(new.get("modelEnabled"))
                 new["autoSyncKnowledge"] = bool(new.get("autoSyncKnowledge"))
                 new["includeLibraryCaches"] = bool(new.get("includeLibraryCaches"))
-            if "includeAppSupport" in new:
-                new["includeAppSupport"] = bool(new.get("includeAppSupport"))
-            if "includeContainers" in new:
-                new["includeContainers"] = bool(new.get("includeContainers"))
-            if "includeLibraryExtras" in new:
-                new["includeLibraryExtras"] = bool(new.get("includeLibraryExtras"))
-            if "includePreferences" in new:
-                new["includePreferences"] = bool(new.get("includePreferences"))
-                extra = new.get("extraScanDirs")
-                if isinstance(extra, str):
-                    extra = extra.splitlines()
-                if not isinstance(extra, list):
-                    extra = []
-                new["extraScanDirs"] = [str(x).strip() for x in extra if str(x).strip()]
+                if "includeAppSupport" in new:
+                    new["includeAppSupport"] = bool(new.get("includeAppSupport"))
+                if "includeContainers" in new:
+                    new["includeContainers"] = bool(new.get("includeContainers"))
+                if "includeLibraryExtras" in new:
+                    new["includeLibraryExtras"] = bool(new.get("includeLibraryExtras"))
+                if "includePreferences" in new:
+                    new["includePreferences"] = bool(new.get("includePreferences"))
+                    extra = new.get("extraScanDirs")
+                    if isinstance(extra, str):
+                        extra = extra.splitlines()
+                    if not isinstance(extra, list):
+                        extra = []
+                    new["extraScanDirs"] = [str(x).strip() for x in extra if str(x).strip()]
+                    try:
+                        new["modelTimeout"] = max(5, min(300, int(new.get("modelTimeout") or 90)))
+                    except (TypeError, ValueError):
+                        new["modelTimeout"] = 90
+                    APP.settings = store.save_settings(new)
+                    if (old.get("modelMode") == "builtin" and new.get("modelMode") == "external") or (
+                            old.get("builtinModel") != new.get("builtinModel") and new.get("modelMode") == "builtin"):
+                        runtime.stop()
+                    self._send_json({"ok": True, "settings": APP.public_settings()})
+            elif path == "/api/report/export":
                 try:
-                    new["modelTimeout"] = max(5, min(300, int(new.get("modelTimeout") or 90)))
-                except (TypeError, ValueError):
-                    new["modelTimeout"] = 90
-                APP.settings = store.save_settings(new)
-                if (old.get("modelMode") == "builtin" and new.get("modelMode") == "external") or (
-                        old.get("builtinModel") != new.get("builtinModel") and new.get("modelMode") == "builtin"):
-                    runtime.stop()
-                self._send_json({"ok": True, "settings": APP.public_settings()})
+                    items_now = APP.state.get("items") or []
+                    res = report_mod.export(items_now)
+                    self._send_json({"ok": True, "path": res["path"], "count": res["count"],
+                                     "residueCount": res["residueCount"]})
+                except Exception as exc:  # noqa: BLE001
+                    self._send_json({"ok": False, "error": str(exc)})
             elif path == "/api/knowledge/candidates/export":
                 try:
                     res = candidates.export_pack()
