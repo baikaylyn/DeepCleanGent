@@ -75,8 +75,6 @@ def _builtin_not_ready_message(st):
     state = (st or {}).get("state")
     if state == "cancelling":
         return "正在取消内置模型下载，请稍候重试。"
-    if state == "runtime_missing" and (st or {}).get("runtimeReady") is False and "Intel" in ((st or {}).get("message") or ""):
-        return "Intel Mac 暂不支持内置模型：请打开右上角「设置」切换为「外部本地服务」（如 Ollama）。"
     if state == "downloading_model":
         pct = int(float((st or {}).get("progress") or 0) * 100)
         return "内置模型正在下载（%d%%），请等待下载完成后重试。" % pct
@@ -85,7 +83,7 @@ def _builtin_not_ready_message(st):
     if state == "starting":
         return "内置模型正在启动，请稍候几秒重试。"
     if state == "runtime_missing":
-        return "缺少 llama.cpp 运行时：请打开右上角「设置」→ 本地小模型，点击「下载并启动内置模型」。"
+        return "缺少 llama.cpp 运行时：请打开右上角「设置」→ 本地小模型，点击「下载并启动内置模型」（Intel Mac 会自动下载 x64 运行时）。"
     if state == "model_missing":
         return "内置模型尚未下载：请打开右上角「设置」→ 本地小模型，点击「下载并启动内置模型」。"
     if state == "error":

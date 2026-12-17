@@ -1,3 +1,9 @@
+## 0.6.3
+- Intel Mac 内置模型支持：在 `app/runtime.py` 增加 llama.cpp 官方 macOS x64 运行时（b13171）自动下载与安装，存放于 `~/Library/Application Support/DeepCleanGent/runtime/llama-x64/`，不再要求 Intel 用户切换到 Ollama。
+- 运行时下载增加官方 sha256 校验（arm64/x64 都会校验），x64 线路按镜像优先、失败自动切换；校验不通过自动换线路。
+- 移除 `app/model.py` / `app/runtime.py` 中的“Intel 暂不支持内置模型”提示，改为自动准备 x64 运行时。
+- 新增 2 项单测（x64 运行时计划、x64 压缩包解压与动态库符号链接），共 23 项。
+
 # CHANGELOG
 
 ## 0.6.2 — 2026-12-17

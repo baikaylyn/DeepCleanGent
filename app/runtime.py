@@ -62,10 +62,21 @@ MODEL_SPECS = {
 
 LLAMA_TAG = "b13375"
 LLAMA_ASSET_ARM64 = "llama-%s-bin-macos-arm64.tar.gz" % LLAMA_TAG
+LLAMA_SHA256_ARM64 = "f69b2eb363b48b0bfa0cd24c7a7dbfd176f178a55cf76fbffa74de8af4a211c5"
 LLAMA_URLS_ARM64 = [
     "https://github.com/ggml-org/llama.cpp/releases/download/%s/%s" % (LLAMA_TAG, LLAMA_ASSET_ARM64),
     "https://gh-proxy.com/https://github.com/ggml-org/llama.cpp/releases/download/%s/%s" % (LLAMA_TAG, LLAMA_ASSET_ARM64),
     "https://ghfast.top/https://github.com/ggml-org/llama.cpp/releases/download/%s/%s" % (LLAMA_TAG, LLAMA_ASSET_ARM64),
+]
+# Intel Mac 运行时：llama.cpp 官方最后一个带 macOS x64 预编译包的版本（b13171，CPU/BLAS）
+LLAMA_TAG_X64 = "b13171"
+LLAMA_ASSET_X64 = "llama-%s-bin-macos-x64.tar.gz" % LLAMA_TAG_X64
+LLAMA_SHA256_X64 = "bae9cd399cb4d676a85c736edbc7c0ef4e186a5be615efd0b8d17bdaaff04b86"
+# 走镜像优先；下载后会校验官方 sha256，校验不通过自动换下一条线路
+LLAMA_URLS_X64 = [
+    "https://gh-proxy.com/https://github.com/ggml-org/llama.cpp/releases/download/%s/%s" % (LLAMA_TAG_X64, LLAMA_ASSET_X64),
+    "https://ghfast.top/https://github.com/ggml-org/llama.cpp/releases/download/%s/%s" % (LLAMA_TAG_X64, LLAMA_ASSET_X64),
+    "https://github.com/ggml-org/llama.cpp/releases/download/%s/%s" % (LLAMA_TAG_X64, LLAMA_ASSET_X64),
 ]
 
 
@@ -295,7 +306,7 @@ def status():
     if not runtime_ready:
         out.update(state="runtime_missing", runtimeReady=False, modelReady=m_ready,
                    error=None, message=(
-                       "Intel Mac 暂不支持内置模型，请切换到「外部本地服务」"
+                       "缺少 llama.cpp x64 运行时，点击开始后会自动下载"
                        if _arch() in ("x86_64", "i386") else "缺少 llama.cpp 运行时，点击开始后会自动下载"))
         return out
     if not m_ready:
@@ -376,23 +387,42 @@ def _download(url, dest, expected_size=0, progress_cb=None, timeout=60, cancel_e
     return got
 
 
+def _runtime_plan():
+    """按当前 CPU 架构返回 (运行时目录, 下载地址列表, 架构标签, 官方 sha256)。"""
+    if _arch() in ("x86_64", "i386"):
+        return os.path.join(RUNTIME_DIR, "llama-x64"), list(LLAMA_URLS_X64), "x64", LLAMA_SHA256_X64
+    return os.path.join(RUNTIME_DIR, "llama"), list(LLAMA_URLS_ARM64), "arm64", LLAMA_SHA256_ARM64
+
+
+def _sha256_file(path):
+    import hashlib
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        while True:
+            chunk = fh.read(1024 * 1024)
+            if not chunk:
+                break
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def _download_runtime():
     if find_llama_server():
         return find_llama_server()
-    if _arch() != "arm64":
-        raise RuntimeError("Intel Mac 暂不支持内置模型（未提供 x64 运行时）。"
-                           "请在设置里切换为「外部本地服务」（如 Ollama）。")
-    dest_dir = os.path.join(RUNTIME_DIR, "llama")
+    dest_dir, urls, arch_label, expected_sha = _runtime_plan()
     last_err = None
-    for url in LLAMA_URLS_ARM64:
+    for url in urls:
         tmp = None
         try:
-            _set_state(state="downloading_runtime", message="正在下载 llama.cpp 运行时…",
+            _set_state(state="downloading_runtime",
+                       message="正在下载 llama.cpp %s 运行时…" % arch_label,
                        progress=0.02, error=None)
             os.makedirs(RUNTIME_DIR, exist_ok=True)
             fd, tmp = tempfile.mkstemp(suffix=".tar.gz", dir=RUNTIME_DIR)
             os.close(fd)
             _download(url, tmp, timeout=30, cancel_event=_cancel_event)
+            if expected_sha and _sha256_file(tmp) != expected_sha:
+                raise RuntimeError("运行时压缩包校验失败（sha256 不匹配）")
             tmpdir = tempfile.mkdtemp(prefix="llama-extract-", dir=RUNTIME_DIR)
             try:
                 with tarfile.open(tmp, "r:gz") as tf:
@@ -503,9 +533,6 @@ def _dispatch():
 def _prepare_and_start():
     spec = current_spec()
     try:
-        if _arch() != "arm64" and not find_llama_server():
-            raise RuntimeError("Intel Mac 暂不支持内置模型（未提供 x64 运行时）。"
-                               "请在设置里切换为「外部本地服务」（如 Ollama）。")
         server = find_llama_server()
         if not server:
             server = _download_runtime()

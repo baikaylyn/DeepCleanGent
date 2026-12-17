@@ -556,3 +556,64 @@ class TestAnalysisCache(unittest.TestCase):
                 import candidates
                 candidates.CANDIDATES_PATH = old_cand
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+class TestRuntimeX64(unittest.TestCase):
+    def test_runtime_plan_switches_to_x64_on_intel(self):
+        import runtime
+        from unittest import mock
+        with mock.patch.object(runtime, "_arch", return_value="x86_64"):
+            dest, urls, label, sha = runtime._runtime_plan()
+        self.assertTrue(dest.endswith("llama-x64"))
+        self.assertEqual(label, "x64")
+        self.assertTrue(any("b13171" in u and "macos-x64" in u for u in urls))
+        self.assertEqual(len(sha), 64)
+
+    def test_download_runtime_extracts_x64_server_and_dylibs(self):
+        import io
+        import tarfile
+        import runtime
+        from unittest import mock
+        tmp = tempfile.mkdtemp()
+        old_runtime_dir = runtime.RUNTIME_DIR
+        old_find = runtime.find_llama_server
+        old_state = dict(runtime._state)
+        old_cancel = runtime._cancel_event
+        try:
+            runtime.RUNTIME_DIR = os.path.join(tmp, "runtime")
+            runtime._cancel_event = threading.Event()
+            runtime.find_llama_server = lambda: None
+            buf = io.BytesIO()
+            with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+                for name, data in [("llama-x64/llama-server", b"#!/bin/sh\n"),
+                                   ("llama-x64/libggml.1.2.0.dylib", b"libdata")]:
+                    info = tarfile.TarInfo(name)
+                    info.size = len(data)
+                    tf.addfile(info, io.BytesIO(data))
+                link = tarfile.TarInfo("llama-x64/libggml.1.dylib")
+                link.type = tarfile.SYMTYPE
+                link.linkname = "libggml.1.2.0.dylib"
+                tf.addfile(link)
+            payload = buf.getvalue()
+            sha = hashlib.sha256(payload).hexdigest()
+            dest_dir = os.path.join(runtime.RUNTIME_DIR, "llama-x64")
+
+            def fake_download(url, target, timeout=30, cancel_event=None):
+                with open(target, "wb") as fh:
+                    fh.write(payload)
+
+            with mock.patch.object(runtime, "_download", side_effect=fake_download), \
+                    mock.patch.object(runtime, "_runtime_plan",
+                                      return_value=(dest_dir, ["https://example.invalid/x64.tgz"], "x64", sha)):
+                server = runtime._download_runtime()
+            self.assertEqual(server, os.path.join(dest_dir, "llama-server"))
+            self.assertTrue(os.path.isfile(server))
+            self.assertTrue(os.path.islink(os.path.join(dest_dir, "libggml.1.dylib")))
+            self.assertTrue(os.path.isfile(os.path.join(dest_dir, "libggml.1.2.0.dylib")))
+        finally:
+            runtime.RUNTIME_DIR = old_runtime_dir
+            runtime.find_llama_server = old_find
+            runtime._state.clear()
+            runtime._state.update(old_state)
+            runtime._cancel_event = old_cancel
+            shutil.rmtree(tmp, ignore_errors=True)
