@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.17.5",
+  "version": "2026.12.17.6",
   "updatedAt": "2026-12-17",
   "entries": [
     {
@@ -1990,11 +1990,13 @@
         "wechatwebdevtools"
       ],
       "keywords": [
+        "WeChat DevTools",
+        "WeChat Web DevTools",
+        "wechatwebdevtools",
         "小程序开发",
-        "微信开发者工具",
-        "WeChat DevTools"
+        "微信开发者工具"
       ],
-      "owner": "微信开发者工具（WeChat DevTools）",
+      "owner": "微信开发者工具（WeChat Web DevTools）",
       "purpose": "腾讯微信开发者工具保存的小程序项目缓存、登录状态、编辑器缓存与调试数据目录，供开发和预览微信小程序使用。",
       "deleteImpact": "属于开发工具数据；删除后需要重新登录并重建项目缓存与本地设置，不会删除你通过工具创建的源码项目（源码通常保存在你自己的项目目录）。",
       "confidence": "high",

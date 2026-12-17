@@ -1,3 +1,9 @@
+## 0.11.0
+- 归属卡片新增「关联软件状态」：`local_evidence._installation_status()` / `annotate_installation()` 在本地归属与知识包覆盖之后，统一标注 `installed`（本机已安装，并显示应用路径）、`system`（macOS 系统组件）、`not_found`（本机已安装应用列表未找到同名软件，可能已卸载/名称不同/命令行工具）、`project`（来自项目/应用元数据）。
+- 严格别名匹配：`_owner_aliases()` / `_match_owner_to_app()` 提取软件名主名和括号内别名（去掉「桌面客户端/客户端/mac」等后缀），只在名称相等、应用名包含别名或带厂商前缀时匹配，修复「微信开发者工具」误配到 WeChat 的问题，改为匹配 wechatwebdevtools。
+- 知识包 v6：修正微信开发者工具条目的英文名为 WeChat Web DevTools 并补充 wechatwebdevtools 关键词，便于跨用户匹配已安装应用。
+- 新增归属软件安装状态与别名匹配单测，共 35 项单测。
+
 ## 0.10.0
 - 新增 `~/Library/Preferences` 偏好设置文件只读扫描：只统计顶层 `.plist` 文件（≥8 KB，取占用最大的 20 项），设置新增 `includePreferences`（默认开启），前端归入「其他残留」筛选标签。
 - `.plist` 归因：本地证据匹配和反向域名识别自动去掉 `.plist` 后缀（如 `com.tencent.xinWeChat.plist` → 腾讯 xinWeChat）；偏好设置条目明确说明是配置文件而非缓存，删除会重置应用设置。

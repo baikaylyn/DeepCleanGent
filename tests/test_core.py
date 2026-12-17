@@ -437,6 +437,37 @@ class TestLocalEvidence(unittest.TestCase):
         self.assertEqual(attr["source"], "knowledge")
         self.assertTrue(attr["deleteImpact"])
 
+    def test_installation_status_annotations(self):
+        import local_evidence
+        apps = [{"name": "Foo", "bundleId": "com.example.foo", "nameKey": "foo",
+                 "bundleKey": "comexamplefoo", "path": "/Applications/Foo.app"}]
+        item = {"name": "com.example.foo", "path": "/nonexistent/com.example.foo"}
+        local_evidence.enrich_item(item, apps=apps)
+        self.assertEqual(item["attributionHint"]["source"], "installedApp")
+        self.assertEqual(item["attributionHint"]["installStatus"]["state"], "installed")
+        self.assertIn("/Applications/Foo.app", item["attributionHint"]["installStatus"]["note"])
+        unknown = {"name": "x", "path": "/nonexistent/x", "attributionHint": {
+            "owner": "未知软件", "source": "knowledge", "confidence": "high", "bundleId": ""}}
+        local_evidence.annotate_installation(unknown, apps=apps)
+        self.assertEqual(unknown["attributionHint"]["installStatus"]["state"], "not_found")
+        system = {"name": "x", "path": "/nonexistent/x", "attributionHint": {
+            "owner": "macOS 系统组件（geod）", "source": "reverseDns", "bundleId": "com.apple.geod"}}
+        local_evidence.annotate_installation(system, apps=apps)
+        self.assertEqual(system["attributionHint"]["installStatus"]["state"], "system")
+        meta = {"name": "x", "path": "/nonexistent/x", "attributionHint": {
+            "owner": "SkyNotes", "source": "metadata", "bundleId": ""}}
+        local_evidence.annotate_installation(meta, apps=apps)
+        self.assertEqual(meta["attributionHint"]["installStatus"]["state"], "project")
+        # 别名匹配不能把微信开发者工具误配到 WeChat
+        apps2 = apps + [
+            {"name": "WeChat", "bundleId": "com.tencent.xinWeChat", "nameKey": "wechat",
+             "bundleKey": "comtencentxinwechat", "path": "/Applications/WeChat.app"},
+            {"name": "wechatwebdevtools", "bundleId": "com.github.Electron", "nameKey": "wechatwebdevtools",
+             "bundleKey": "comgithubelectron", "path": "/Applications/wechatwebdevtools.app"},
+        ]
+        hit = local_evidence._match_owner_to_app("微信开发者工具（WeChat Web DevTools）", apps2)
+        self.assertEqual(hit.get("name"), "wechatwebdevtools")
+
     def test_cache_key_changes_with_local_hints(self):
         import analysis_cache
         base = {"name": ".x", "path": "/tmp/.x", "sizeBytes": 1, "mtime": 1}

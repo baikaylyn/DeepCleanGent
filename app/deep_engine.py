@@ -669,6 +669,10 @@ def enrich_with_knowledge(items, kb):
             _apply_knowledge_attribution(item, matches)
         except Exception:  # noqa: BLE001
             pass
+        try:
+            local_evidence.annotate_installation(item, apps=apps)
+        except Exception:  # noqa: BLE001
+            pass
         kind = item.get("kind") or ""
         what = item.get("whatItIs") or ""
         conf = item.get("confidence") or "low"

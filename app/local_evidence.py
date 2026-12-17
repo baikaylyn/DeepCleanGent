@@ -730,6 +730,91 @@ def _build_attribution(item, apps, hints):
     return {}
 
 
+def _normalize_alias(text):
+    norm = re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", str(text or "").lower())
+    for suffix in ("桌面客户端", "客户端", "桌面端", "mac客户端", "macos", "mac", "desktop", "client"):
+        if norm.endswith(suffix) and len(norm) > len(suffix) + 1:
+            norm = norm[:-len(suffix)]
+            break
+    return norm
+
+
+def _owner_aliases(owner):
+    text = str(owner or "").strip()
+    parts = [text]
+    m = re.match(r"^(.*?)[（(](.*?)[）)]", text)
+    if m:
+        parts.append(m.group(1))
+        inner = m.group(2)
+        parts.extend(re.split(r"[/,，、]", inner))
+    out = []
+    for p in parts:
+        key = _normalize_alias(p)
+        if len(key) >= 2 and key not in out:
+            out.append(key)
+    return out
+
+
+def _match_owner_to_app(owner, apps):
+    """按软件名/别名严格匹配已安装应用，避免「微信开发者工具」误配到 WeChat。"""
+    aliases = _owner_aliases(owner)
+    if not aliases:
+        return None
+    for app in apps or []:
+        name_key = app.get("nameKey") or ""
+        if not name_key:
+            continue
+        for alias in aliases:
+            if alias == name_key:
+                return app
+            if len(alias) >= 3 and alias in name_key:
+                return app
+            if len(name_key) >= 4 and alias.endswith(name_key):
+                return app
+    return None
+
+
+def _installation_status(attr, apps):
+    """描述归属软件在本机的安装状态，帮助判断是仍在使用的软件数据还是卸载残留。"""
+    src = str(attr.get("source") or "")
+    owner = str(attr.get("owner") or "")
+    bid = str(attr.get("bundleId") or "")
+    if "macOS 系统组件" in owner or bid.lower().startswith("com.apple."):
+        return {"state": "system", "note": "macOS 系统自带组件，不属于第三方已安装应用。"}
+    if src == "metadata":
+        return {"state": "project", "note": "来自目录内的项目/应用元数据，不是通过已安装应用列表匹配，可能来自源码项目或便携应用。"}
+    if src == "installedApp":
+        for app in apps or []:
+            if (bid and (app.get("bundleId") == bid or app.get("bundleKey") == re.sub(r"[^a-z0-9]+", "", bid.lower()))):
+                return {"state": "installed", "note": "本机已安装「%s」：%s" % (app.get("name"), app.get("path") or "")}
+        # bundleId 为空或没对上时按名称匹配
+        matched = match_installed_apps(owner, apps or [])
+        if matched:
+            app = matched[0][0]
+            return {"state": "installed", "note": "本机已安装「%s」：%s" % (app.get("name"), app.get("path") or "")}
+        return {"state": "installed", "note": "归属来自本机已安装应用匹配，但当前安装列表里没有再次匹配到同名应用。"}
+    if bid:
+        bid_key = re.sub(r"[^a-z0-9]+", "", bid.lower())
+        for app in apps or []:
+            if app.get("bundleId") == bid or (app.get("bundleKey") and app.get("bundleKey") == bid_key):
+                return {"state": "installed", "note": "本机已安装「%s」：%s" % (app.get("name"), app.get("path") or "")}
+    app = _match_owner_to_app(owner, apps or [])
+    if app:
+        return {"state": "installed", "note": "本机已安装匹配应用「%s」：%s" % (app.get("name"), app.get("path") or "")}
+    return {"state": "not_found", "note": "本机已安装应用列表里没有找到同名软件，可能已卸载、名称不同，或它来自命令行/开发工具。"}
+
+
+def annotate_installation(item, apps=None):
+    attr = item.get("attributionHint") if isinstance(item.get("attributionHint"), dict) else None
+    if not attr or not attr.get("owner"):
+        return item
+    try:
+        attr["installStatus"] = _installation_status(attr, apps or [])
+    except Exception:  # noqa: BLE001
+        pass
+    return item
+
+
 def enrich_item(item, apps=None):
     """把线索写入 item['localHints'] 并合并进 evidence（幂等）。"""
     try:
@@ -750,6 +835,7 @@ def enrich_item(item, apps=None):
         attr = {}
     if attr:
         item["attributionHint"] = attr
+        annotate_installation(item, apps or [])
     evidence = item.get("evidence")
     if not isinstance(evidence, list):
         evidence = [str(evidence)] if evidence else []

@@ -246,10 +246,21 @@
     }
     const conf = a.confidence || "medium";
     const confCls = conf === "high" ? "good" : (conf === "low" ? "warn" : "accent");
+    const inst = a.installStatus || {};
+    const instMeta = {
+      installed: ["本机已安装", "good"],
+      system: ["系统组件", "accent"],
+      not_found: ["未找到已安装应用", "warn"],
+      project: ["项目/应用元数据", "accent"],
+    }[inst.state] || [];
+    const instHtml = inst.note ? '<div class="kb-reason" style="margin-top:6px">关联软件状态：' +
+      (instMeta.length ? '<span class="pill ' + instMeta[1] + '">' + esc(instMeta[0]) + '</span> ' : '') +
+      esc(inst.note) + '</div>' : '';
     return '<div class="attribution-card">' +
       '<div class="analysis-title"><span>本地归属：' + esc(a.owner) + '</span>' +
       '<span class="pill ' + confCls + '">' + esc(confidenceLabel(conf)) + '</span></div>' +
       (a.purpose ? '<div class="attribution-purpose">' + esc(a.purpose) + '</div>' : '') +
+      instHtml +
       (a.basis ? '<div class="kb-reason" style="margin-top:6px">判断依据：' + esc(a.basis) + '</div>' : '') +
     '</div>';
   }
