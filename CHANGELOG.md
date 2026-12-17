@@ -1,3 +1,6 @@
+## 0.16.1
+- 图标风格与 Gent 系列统一：改为浅白/极浅灰蓝圆角玻璃底、顶部柔和高光与细边、青绿渐变（#19b8a6 → #0b7f73）的文件夹+放大镜，并以暖橙星光（#f26b3a）点缀，去掉深蓝紫霓虹风格；同步更新 `assets/AppIcon-1024.png`、`assets/AppIcon.icns`、`app/web/icon-128.png` 与顶栏 Logo 阴影色。
+
 ## 0.16.0
 - 新增专属 Logo / 应用图标：`assets/AppIcon-1024.png`（透明底圆角图标，深海军蓝到靛紫渐变 + 青绿/天蓝发光文件夹 + 放大镜与薄荷星光），生成 `assets/AppIcon.icns`、`app/web/icon-128.png`。
 - 应用顶栏原「D」字母块改为展示图标图片，并新增网页 favicon；`tools/make_icon.py` 改为仅依赖 macOS 自带 `sips` 与 `iconutil`，旧版因缺少 Pillow 跳过图标的问题不再存在；`build.sh` 优先从 1024 源图生成图标。
