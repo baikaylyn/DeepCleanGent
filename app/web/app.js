@@ -70,6 +70,7 @@
       if (state.filter === "deep" && !it.needsDeep) return false;
       if (state.filter === "hidden" && it.location !== "homeHidden") return false;
       if (state.filter === "caches" && it.location !== "libraryCaches") return false;
+      if (state.filter === "appsupport" && it.location !== "libraryAppSupport") return false;
       if (!q) return true;
       return [it.name, it.path, it.kind, it.whatItIs].join(" ").toLowerCase().includes(q);
     });
@@ -669,6 +670,7 @@
     $("modelEnabledInput").checked = !!s.modelEnabled;
     $("autoSyncKnowledgeInput").checked = s.autoSyncKnowledge !== false;
     $("includeLibraryCachesInput").checked = s.includeLibraryCaches !== false;
+    $("includeAppSupportInput").checked = s.includeAppSupport !== false;
     $("extraScanDirsInput").value = (s.extraScanDirs || []).join("\n");
     renderUpdateUI();
     $("knowledgeNoticeHint").textContent = (state.data && state.data.knowledgeNotice) || "知识包会在启动时后台自动检查更新。";
@@ -759,6 +761,7 @@
       modelEnabled: $("modelEnabledInput").checked,
       autoSyncKnowledge: $("autoSyncKnowledgeInput").checked,
       includeLibraryCaches: $("includeLibraryCachesInput").checked,
+      includeAppSupport: $("includeAppSupportInput").checked,
       extraScanDirs: $("extraScanDirsInput").value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean),
       modelTimeout: Number($("modelTimeoutInput").value || 90),
       modelApiKey: $("modelKeyInput").value,

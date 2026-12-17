@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.17.3",
+  "version": "2026.12.17.4",
   "updatedAt": "2026-12-17",
   "entries": [
     {
@@ -1979,6 +1979,25 @@
       "purpose": "macOS CloudKit 框架保存的 iCloud 同步元数据与缓存。",
       "deleteImpact": "不要随意删除：可能触发 iCloud 重新同步或重新下载数据；建议交给系统管理。",
       "confidence": "medium",
+      "source": "github",
+      "updatedAt": "2026-12-17"
+    },
+    {
+      "id": "wechat-devtools",
+      "title": "微信开发者工具应用数据",
+      "dirNames": [
+        "微信开发者工具",
+        "wechatwebdevtools"
+      ],
+      "keywords": [
+        "小程序开发",
+        "微信开发者工具",
+        "WeChat DevTools"
+      ],
+      "owner": "微信开发者工具（WeChat DevTools）",
+      "purpose": "腾讯微信开发者工具保存的小程序项目缓存、登录状态、编辑器缓存与调试数据目录，供开发和预览微信小程序使用。",
+      "deleteImpact": "属于开发工具数据；删除后需要重新登录并重建项目缓存与本地设置，不会删除你通过工具创建的源码项目（源码通常保存在你自己的项目目录）。",
+      "confidence": "high",
       "source": "github",
       "updatedAt": "2026-12-17"
     }

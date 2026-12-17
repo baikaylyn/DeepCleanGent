@@ -75,7 +75,7 @@ VENDOR_LABELS = {
     "hoyoverse": "HoYoverse",
     "neteasegames": "网易游戏",
 }
-_REVERSE_DNS_RE = re.compile(r"^(com|org|net|cn|io|cc|tv|me|app|dev)\.([A-Za-z0-9][A-Za-z0-9-]*)\.(.+)$")
+_REVERSE_DNS_RE = re.compile(r"^(com|org|net|cn|io|cc|tv|me|app|dev|ai|co|xyz|uk|jp|de|fr|tw|hk)\.([A-Za-z0-9][A-Za-z0-9-]*)\.(.+)$")
 _KEEP_TAIL_RE = re.compile(r"^[A-Za-z0-9._\-\u4e00-\u9fff]{1,60}$")
 
 # 跨用户通用的知名软件数据目录约定（只作兜底，知识包/本机证据优先）
@@ -497,7 +497,13 @@ def _metadata_hints(path):
 def probe_item(item, apps=None):
     """返回本地证据线索字符串列表。"""
     path = str(item.get("path") or "")
-    name = item.get("name") or os.path.basename(path)
+    raw_name = str(item.get("name") or "")
+    if "/" in raw_name:
+        name = raw_name.rsplit("/", 1)[-1]
+    elif raw_name:
+        name = raw_name
+    else:
+        name = os.path.basename(path.rstrip(os.sep)) if path else ""
     hints = []
     if apps is None:
         apps = installed_apps()
@@ -530,10 +536,15 @@ def reverse_dns_attribution(item_name, listing=""):
     不依赖本机安装应用与知识包，至少说清楚是哪个厂商/包标识以及它属于什么类型的数据。
     """
     base = str(item_name or "").strip()
-    if base.lower().startswith("caches/"):
-        base = base.split("/", 1)[1]
+    if "/" in base:
+        base = base.rsplit("/", 1)[-1]
     base = base.rstrip("/")
-    m = _REVERSE_DNS_RE.match(base)
+    probe = base
+    if probe.lower().startswith("group."):
+        probe = probe.split(".", 1)[1]
+    elif re.match(r"^[A-Z0-9]{10}\.", probe):
+        probe = probe.split(".", 1)[1]
+    m = _REVERSE_DNS_RE.match(probe)
     if not m:
         return {}
     tld, vendor, tail = m.group(1).lower(), m.group(2).lower(), m.group(3).strip(".")
@@ -561,13 +572,21 @@ def reverse_dns_attribution(item_name, listing=""):
         conf = "medium" if has_readable_tail else "low"
     else:
         has_cjk = bool(re.search(r"[\u4e00-\u9fff]", tail_display))
-        owner = "「%s」相关应用/游戏" % tail_display
+        platform_tail = tail_display.lower() in {"mac", "macos", "desktop", "client", "app", "ios", "mobile", "server"}
+        if platform_tail:
+            display_name = vendor
+            owner = "「%s」相关应用/游戏" % vendor
+            tail_note = "末段「%s」表示这是该厂商的 macOS/客户端版本；" % tail_display
+        else:
+            display_name = tail_display
+            owner = "「%s」相关应用/游戏" % tail_display
+            tail_note = "末段「%s」是应用或组件名；" % tail_display
         purpose = ("这是 bundle id 为 %s 的应用或游戏「%s」在本机的数据/缓存目录；目录名遵循反向域名格式，"
-                   "前缀 %s.%s 是开发者标识，末段「%s」是应用或组件名。%s"
-                   % (base, tail_display, tld, vendor, tail_display, listing_part))
-        basis = ("目录名本身是应用包标识（bundle id）：%s；末段「%s」是应用/游戏名，"
-                 "前缀 %s.%s 是开发者标识。" % (base, tail_display, tld, vendor))
-        conf = "medium" if has_cjk or len(tail_display) >= 4 else "low"
+                   "前缀 %s.%s 是开发者标识，%s%s"
+                   % (base, display_name, tld, vendor, tail_note, listing_part))
+        basis = ("目录名本身是应用包标识（bundle id）：%s；%s前缀 %s.%s 是开发者标识。"
+                 % (base, tail_note, tld, vendor))
+        conf = "medium" if has_cjk or len(display_name) >= 4 else "low"
     return {
         "owner": owner, "confidence": conf, "basis": basis, "purpose": purpose,
         "source": "reverseDns", "bundleId": base,
@@ -576,7 +595,14 @@ def reverse_dns_attribution(item_name, listing=""):
 
 def _build_attribution(item, apps, hints):
     """结合本机应用匹配、配置字段、目录名约定给出确定的归属候选。"""
-    name = str(item.get("name") or "")
+    path = str(item.get("path") or "")
+    raw_name = str(item.get("name") or "")
+    if "/" in raw_name:
+        name = raw_name.rsplit("/", 1)[-1]
+    elif raw_name:
+        name = raw_name
+    else:
+        name = os.path.basename(path.rstrip(os.sep)) if path else ""
     listing = _listing_line(hints)
     matched = match_installed_apps(name, apps)
     if matched:

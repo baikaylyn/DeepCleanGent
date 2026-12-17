@@ -7,14 +7,17 @@ DeepCleanGent 复用 ClearGent 的扫描内核，但目标不同：不只判断�
 ## 下载安装
 
 - Release 页面：<https://github.com/baikaylyn/DeepCleanGent/releases/latest>
-- 安装包：`DeepCleanGent-0.6.4.dmg`（macOS 11+，Apple Silicon 使用包内 arm64 运行时，Intel 首次使用自动下载 x64 运行时；模型首次使用在 App 内下载）
+- 安装包：`DeepCleanGent-0.7.0.dmg`（macOS 11+，Apple Silicon 使用包内 arm64 运行时，Intel 首次使用自动下载 x64 运行时；模型首次使用在 App 内下载）
 - 首次打开如遇系统拦阻：右键 App → 打开，或到「系统设置 → 隐私与安全性」允许。
 
-## 当前版本（0.6.4）
+## 当前版本（0.7.0）
 
 - macOS 原生 WKWebView 外壳（`/Applications/DeepCleanGent.app`），内部启动 App 自带的独立 Python 运行时运行本地服务（用户无需另装 Python / Command Line Tools），只监听 `127.0.0.1`。
 - 扫描 ClearGent 的残留 / 缓存 / 大文件位置，并补充主目录顶层隐藏目录（≥30 MB，最多 40 个；跳过 `.Trash` / `.ssh` / `.git` 等）。
 - 内置知识库 `app/data/knowledge.json`（103 条），按目录名、bundle id、路径和关键词命中并返回匹配理由。
+- 新增 `~/Library/Application Support` 应用数据扫描（默认开启，设置里可关闭，取占用最大的 20 项；单目录有文件数/深度/时间上限，避免卡顿）。
+- 应用数据目录同样自动读取目录内项目/应用元数据、已安装应用匹配、反向域名与知识包归因；本机元数据置信度较高时不会被较弱的知识包命中覆盖。
+- 反向域名归因支持 `group.` 前缀和 Apple 开发团队前缀（如 `group.com.tencent.xinWeChat`、`5ZSL2CJU2T.com.dingtalk.mac`），未知厂商且末段为 `mac`/`client` 等平台后缀时按厂商名展示。
 - 支持从 GitHub Release 的 `manifest.json` 同步知识包（校验 `sha256`），缓存在 `~/Library/Application Support/DeepCleanGent/knowledge/`；默认启动后后台自动检查更新（设置里可关闭），也可手动点「同步知识包」。
 - 本地证据增强：自动提取目录内容名称、非敏感配置线索（token/apiKey 等自动隐藏），并匹配本机已安装应用名和 bundle id，作为「本地线索」展示并交给模型判断归属。
 - 内置本地模型（推荐）：App 自带 llama.cpp 运行时，首次在设置里点一次「下载并启动内置模型」，从国内镜像下载 Qwen2.5-1.5B-Instruct（Q4_K_M，约 1.1 GB，支持断点续传），之后每次启动 App 自动加载；也支持切换为外部 Ollama / llama-server。发送前把本地用户名脱敏成 `~`。
@@ -24,7 +27,7 @@ DeepCleanGent 复用 ClearGent 的扫描内核，但目标不同：不只判断�
 - 未知 bundle id 目录自动归因：`com.apple.*`、`com.tencent.*`、`com.xxx.游戏名` 等自动写明厂商与包名；知识包命中的目录直接把归属、用途和删除影响写进归属卡片。
 - 陌生目录元数据归因：自动检查目录内 3 层内的 `package.json`、`pyproject.toml`、`Cargo.toml`、`go.mod`、`composer.json` 和 `.app/.bundle/Contents/Info.plist`，直接识别项目名/应用名与 bundle id，不依赖知识包也能说清归属。
 - 模型结论证据校验：没有本地证据支撑的模型猜测会降级为 low 并标注“模型推测，缺少直接证据”，不会直接当作确定软件名展示。
-- 知识包覆盖常见开发工具、AI 编程工具、语言包管理器、应用缓存和 `~/Library/Caches` 系统缓存（103 条，启动自动同步 GitHub 最新版）。
+- 知识包覆盖常见开发工具、AI 编程工具、语言包管理器、应用缓存和 `~/Library/Caches` 系统缓存（104 条，启动自动同步 GitHub 最新版）。
 - 自选目录扫描带快速估算上限（约 2 万文件 / 6 层 / 2.5 秒，总 12 秒），自动跳过系统/临时目录，并逐项显示进度。
 - 候选知识同名目录自动加路径哈希，避免不同路径互相覆盖。
 - 软件检查更新：启动后台检查 GitHub 最新 Release，顶部有新版入口，设置里可手动检查并打开发布页。

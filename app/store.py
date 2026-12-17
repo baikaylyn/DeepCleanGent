@@ -26,6 +26,7 @@ DEFAULT_SETTINGS = {
     "modelTimeout": 90,
     "autoSyncKnowledge": True,
     "includeLibraryCaches": True,
+    "includeAppSupport": True,
     "extraScanDirs": [],
 }
 

@@ -418,6 +418,13 @@ class TestLocalEvidence(unittest.TestCase):
         self.assertIn("网易", c["owner"])
         self.assertIn("uuremote.server", c["owner"])
         self.assertEqual(local_evidence.reverse_dns_attribution("(null)"), {})
+        # group. 前缀与 Apple 开发团队前缀也能识别
+        g = local_evidence.reverse_dns_attribution("group.com.tencent.xinWeChat")
+        self.assertIn("腾讯", g["owner"])
+        self.assertIn("xinWeChat", g["owner"])
+        team = local_evidence.reverse_dns_attribution("5ZSL2CJU2T.com.dingtalk.mac")
+        self.assertIn("dingtalk", team["owner"])
+        self.assertIn("com.dingtalk.mac", team["purpose"])
         # 知识包命中应能补上归属卡片，并优先于 reverseDns 的通用说明
         import knowledge as knowledge_mod
         import deep_engine
@@ -458,6 +465,35 @@ class TestScanScope(unittest.TestCase):
             # 最小阈值过滤
             only_big = deep_engine.scan_library_caches(root=tmp, limit=5, min_bytes=2000)
             self.assertEqual([x["path"] for x in only_big], [os.path.join(tmp, "big")])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_app_support_top_items_and_attribution(self):
+        import deep_engine
+        import local_evidence
+        tmp = tempfile.mkdtemp()
+        try:
+            for name, size in [("com.example.bigapp", 3000), ("tiny", 10), ("com.apple.midapp", 1500)]:
+                d = os.path.join(tmp, name)
+                os.makedirs(d)
+                with open(os.path.join(d, "data.db"), "wb") as fh:
+                    fh.write(b"x" * size)
+            os.makedirs(os.path.join(tmp, ".hidden-big"))
+            with open(os.path.join(tmp, ".hidden-big", "blob.bin"), "wb") as fh:
+                fh.write(b"y" * 4000)
+            items = deep_engine.scan_app_support(root=tmp, limit=2, min_bytes=100)
+            self.assertEqual(len(items), 2)
+            self.assertEqual(items[0]["path"], os.path.join(tmp, "com.example.bigapp"))
+            self.assertEqual(items[0]["location"], "libraryAppSupport")
+            self.assertTrue(items[0]["name"].startswith("Application Support/"))
+            self.assertIn("应用数据目录", items[0]["kind"])
+            # 末级目录名可进入反向域名归因，不会被 Application Support/ 前缀干扰
+            local_evidence.enrich_item(items[0], apps=[])
+            attr = items[0].get("attributionHint") or {}
+            self.assertEqual(attr.get("source"), "reverseDns")
+            self.assertIn("bigapp", attr.get("owner") or "")
+            only_big = deep_engine.scan_app_support(root=tmp, limit=5, min_bytes=2000)
+            self.assertEqual([x["path"] for x in only_big], [os.path.join(tmp, "com.example.bigapp")])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
@@ -505,6 +541,8 @@ class TestScanScope(unittest.TestCase):
             self.assertIn("includeLibraryCaches", store.DEFAULT_SETTINGS)
             self.assertTrue(store.DEFAULT_SETTINGS["includeLibraryCaches"])
             self.assertEqual(store.DEFAULT_SETTINGS["extraScanDirs"], [])
+            self.assertIn("includeAppSupport", store.DEFAULT_SETTINGS)
+            self.assertTrue(store.DEFAULT_SETTINGS["includeAppSupport"])
         finally:
             deep_engine.EXTRA_SCAN_MAX_FILES = old_max
             shutil.rmtree(tmp, ignore_errors=True)
@@ -646,6 +684,27 @@ class TestMetadataAttribution(unittest.TestCase):
             self.assertEqual(attr.get("owner"), "星记")
             self.assertEqual(attr.get("source"), "metadata")
             self.assertEqual(attr.get("confidence"), "high")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_metadata_not_overridden_by_lower_evidence_knowledge(self):
+        import local_evidence
+        import deep_engine
+        tmp = tempfile.mkdtemp()
+        try:
+            proj = os.path.join(tmp, "sky-cache")
+            os.makedirs(proj)
+            with open(os.path.join(proj, "package.json"), "w", encoding="utf-8") as fh:
+                json.dump({"name": "SkyNotes"}, fh)
+            item = {"name": "sky-cache", "path": proj, "kind": "缓存目录", "whatItIs": "test", "confidence": "low", "evidence": []}
+            local_evidence.enrich_item(item, apps=[])
+            self.assertEqual((item.get("attributionHint") or {}).get("source"), "metadata")
+            deep_engine._apply_knowledge_attribution(item, [{
+                "owner": "别的软件", "title": "别的软件", "confidence": "high",
+                "purpose": "p", "matchReasons": ["pathContains"],
+            }])
+            self.assertEqual((item.get("attributionHint") or {}).get("source"), "metadata")
+            self.assertEqual(item["attributionHint"]["owner"], "SkyNotes")
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 

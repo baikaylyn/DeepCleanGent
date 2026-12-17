@@ -19,6 +19,10 @@ HIDDEN_SKIP = {
 HIDDEN_MIN_BYTES = 30 * 1024 * 1024
 CACHES_MIN_BYTES = 1 * 1024 * 1024
 CACHES_LIMIT = 20
+APP_SUPPORT_MIN_BYTES = 1 * 1024 * 1024
+APP_SUPPORT_LIMIT = 20
+APP_SUPPORT_DIR_SECONDS = 0.8
+APP_SUPPORT_TOTAL_SECONDS = 10.0
 
 
 def _hidden_item(entry, size):
@@ -143,6 +147,75 @@ def scan_library_caches(root=None, limit=CACHES_LIMIT, min_bytes=CACHES_MIN_BYTE
     found.sort(key=lambda x: -x[1])
     return [_cache_item(name, size, path, root=root) for name, size, path in found[:limit]]
 
+
+
+def _app_support_item(entry, size, path, root=None, truncated=False, files=0):
+    root = root or os.path.join(HOME, "Library", "Application Support")
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        mtime = 0
+    if truncated:
+        size_text = "快速估算约 %s（%d 个文件，已到遍历上限）" % (large._human(size), files)
+    else:
+        size_text = "%s · 目录汇总" % large._human(size)
+    what = (
+        "这是 ~/Library/Application Support 下的应用数据目录「%s」，当前占用 %s。"
+        "这类目录通常由某个软件保存配置、登录状态、数据库或运行数据，不属于用户文档。"
+        % (entry, large._human(size))
+    )
+    return {
+        "id": path,
+        "name": "Application Support/" + entry,
+        "path": path,
+        "location": "libraryAppSupport",
+        "locationTitle": "Library/Application Support 应用数据",
+        "locationShort": "应用数据",
+        "sizeBytes": size,
+        "mtime": mtime,
+        "risk": "caution",
+        "kind": "应用数据目录",
+        "whatItIs": what,
+        "whyLeft": "由对应软件在本机运行时创建；卸载软件后可能继续残留。本软件只读分析，不会自动删除。",
+        "confidence": "low",
+        "relatedApp": "",
+        "evidence": [size_text, path],
+        "sizeTruncated": bool(truncated),
+    }
+
+
+def scan_app_support(root=None, limit=APP_SUPPORT_LIMIT, min_bytes=APP_SUPPORT_MIN_BYTES):
+    """只读统计 ~/Library/Application Support 顶层子目录，按有上限的快速估算取最大的若干项。"""
+    root = root or os.path.join(HOME, "Library", "Application Support")
+    if not os.path.isdir(root) or os.path.islink(root):
+        return []
+    found = []
+    try:
+        with os.scandir(root) as it:
+            entries = [e for e in it if e.is_dir(follow_symlinks=False) and not e.name.startswith(".")]
+    except OSError:
+        return []
+    deadline = time.monotonic() + APP_SUPPORT_TOTAL_SECONDS
+    for e in entries:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0.05:
+            break
+        try:
+            size, files, truncated = _fast_dir_stats(
+                e.path,
+                max_files=12000,
+                max_depth=4,
+                max_seconds=min(APP_SUPPORT_DIR_SECONDS, remaining),
+            )
+        except Exception:  # noqa: BLE001
+            continue
+        if size >= min_bytes:
+            found.append((e.name, size, e.path, truncated, files))
+    found.sort(key=lambda x: -x[1])
+    return [
+        _app_support_item(name, size, path, root=root, truncated=truncated, files=files)
+        for name, size, path, truncated, files in found[:limit]
+    ]
 
 EXTRA_SCAN_MAX_FILES = 20000
 EXTRA_SCAN_MAX_DEPTH = 6
@@ -310,7 +383,7 @@ def _apply_knowledge_attribution(item, matches):
         replace = True
     elif cur_src == "reverseDns" and kconf in ("high", "medium"):
         replace = True
-    elif cur_src not in ("installedApp", "config", "configPath") and kconf == "high" and cur_conf != "high":
+    elif cur_src not in ("installedApp", "metadata", "config", "configPath") and kconf == "high" and cur_conf != "high":
         replace = True
     if not replace:
         return
@@ -398,6 +471,17 @@ def run_scan(manager, kb):
             except Exception:  # noqa: BLE001
                 caches = []
             for it in caches:
+                if it.get("path") not in existing:
+                    items.append(it)
+                    existing.add(it.get("path"))
+
+        if settings.get("includeAppSupport", True):
+            manager.update_state(status="正在只读分析 Library/Application Support 应用数据…", progress=0.85)
+            try:
+                app_support = scan_app_support()
+            except Exception:  # noqa: BLE001
+                app_support = []
+            for it in app_support:
                 if it.get("path") not in existing:
                     items.append(it)
                     existing.add(it.get("path"))

@@ -1,3 +1,10 @@
+## 0.7.0
+- 扩展只读扫描范围到 `~/Library/Application Support`：新增「应用数据」筛选标签和设置开关 `includeAppSupport`（默认开启），按有上限的快速估算取占用最大的 20 个应用数据目录；单目录最多 12000 文件 / 4 层 / 0.8 秒，总耗时上限 10 秒，超出时标记快速估算。
+- 应用数据目录归因：修复带前缀名称（如 `Application Support/`、`Caches/`）干扰已安装应用匹配和反向域名识别的问题；`_apply_knowledge_attribution` 不再覆盖 `source=metadata` 的本地元数据归属。
+- 反向域名归因增强：支持 `group.` 前缀、Apple 开发团队前缀（10 位大写字母数字）及更多 TLD；未知厂商且末段为 `mac`/`macos`/`client`/`desktop` 等平台后缀时改用厂商名作为归属主体，避免把 `com.dingtalk.mac` 显示成「mac 相关应用」。
+- 知识包 v4：新增「微信开发者工具（WeChat DevTools）」条目，共 104 条。
+- 新增 3 项单测（应用数据扫描与归因、元数据归属不被覆盖、group/团队前缀反向域名），共 31 项单测。
+
 ## 0.6.4
 - 知识包 v3：条目从 50 扩充到 103 条，新增 AI 编程工具（Claude Code、Gemini CLI、Qwen Code、OpenCode、Aider、Windsurf、Kiro、Zed）、语言/版本管理工具（Bun、Deno、Volta、fnm、asdf、mise、NuGet、dotnet、Composer、RubyGems、Bundler、Go、SwiftPM、Kotlin/Native、node-gyp、LM Studio、AWS/Azure CLI、~/.config、VS Code Insiders、~/.ssh、~/.gnupg）以及 Homebrew、pip、uv、Poetry、go-build、ms-playwright、Electron、CocoaPods、JetBrains、Chrome、Microsoft、Firefox、Spotify、Slack、Discord、ChatGPT、微信、Xcode、Apple Music、Safari、iCloud 等缓存条目。
 - 本地证据新增元数据探测：只读目录内最多 12 个目录 / 3 层内的 `package.json`、`pyproject.toml`、`Cargo.toml`、`go.mod`、`composer.json` 和 `.app/.bundle/Contents/Info.plist`，提取项目名/应用名/bundle id/描述，并写入归属候选（`source=metadata`）；敏感文件名继续跳过、token 等自动脱敏。
