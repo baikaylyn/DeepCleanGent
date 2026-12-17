@@ -364,6 +364,17 @@ class Handler(BaseHTTPRequestHandler):
                 res = deep_analyze.analyze(item, APP.kb, APP.settings, force=bool(body.get("force")))
                 APP.remember_analysis(item.get("path") or "", res)
                 self._send_json(res)
+            elif path == "/api/ask":
+                item = APP.find_item(str(body.get("path") or "")) if body.get("path") else None
+                if item is None:
+                    self._send_json({"ok": False, "error": "找不到这个条目，请重新扫描"}, 404)
+                    return
+                history = body.get("history") if isinstance(body.get("history"), list) else []
+                previous = APP.get_analysis(item) or {}
+                model_analysis = previous.get("model") if isinstance(previous, dict) else None
+                res = deep_analyze.ask(item, body.get("question"), history, APP.kb,
+                                       APP.settings, model_analysis)
+                self._send_json(res)
             elif path == "/api/analyze/batch":
                 res = APP.start_batch(force=bool(body.get("force")), scope=str(body.get("scope") or "unmatched"))
                 self._send_json(res)

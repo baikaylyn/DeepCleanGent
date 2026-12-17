@@ -1,3 +1,9 @@
+## 0.17.0
+- 新增「追问本地模型」：`app/model.py` 提取 `_resolve_endpoint` 并新增 `answer_question` 与 `QA_SYSTEM_PROMPT`，只携带当前目录的本地证据/知识包匹配/已有模型分析/最近 6 条对话，强制脱敏主目录名并禁止编造软件名或假装执行删除；`app/deep_analyze.py` 新增 `ask()` 做问题长度、模型开关与错误收敛；`app/server.py` 新增 `POST /api/ask`（只接受当前扫描结果中的路径）。
+- 详情页新增「追问本地模型」区块：4 个快捷问题、对话记录、输入框与「追问」按钮（支持回车），按目录分别保存本次会话内的对话，显示错误原因与回答中状态；`renderDetail` 改为内容签名比对，900ms 轮询不再清空正在输入的追问内容。
+- `build_payload` 补充 `suggestedPurpose`/`suggestedWhyLeft`/`suggestedDeleteImpact` 与 `installStatus`（note/advice）上下文，让追问直接基于本机归属结论回答，并强化多轮提示词避免照抄上一轮回答或笼统说「证据不足」；涉及登录/密码/密钥/账号等敏感追问时，若小模型断言「不会包含/没有」会自动追加「无法证明绝对不含，清理前建议备份并人工检查」提示。
+- 新增追问上下文脱敏与历史传递、`deep_analyze.ask` 校验、`/api/ask` 路由端到端单测、回答复读清理与敏感信息断言保护单测，共 44 项单测。
+
 ## 0.16.1
 - 图标风格与 Gent 系列统一：改为浅白/极浅灰蓝圆角玻璃底、顶部柔和高光与细边、青绿渐变（#19b8a6 → #0b7f73）的文件夹+放大镜，并以暖橙星光（#f26b3a）点缀，去掉深蓝紫霓虹风格；同步更新 `assets/AppIcon-1024.png`、`assets/AppIcon.icns`、`app/web/icon-128.png` 与顶栏 Logo 阴影色。
 

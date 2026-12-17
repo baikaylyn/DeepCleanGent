@@ -9,6 +9,9 @@
     listSig: "",
     analysis: {},
     analyzing: {},
+    qa: {},
+    asking: {},
+    detailSig: "",
     scanning: false,
     modelStatus: null,
     modelTimer: null,
@@ -315,10 +318,71 @@
     return html;
   }
 
-  function renderDetail() {
+  const QA_SUGGESTIONS = [
+    "它是什么软件生成的？",
+    "删掉会影响什么？",
+    "为什么现在还在？",
+    "能直接清理吗？",
+  ];
+
+  function qaHtml(path) {
+    const qa = state.qa[path] || [];
+    const asking = !!state.asking[path];
+    const msgs = qa.map((m) => {
+      if (m.role === "user") {
+        return '<div class="qa-msg user"><div class="qa-role">你</div><div class="qa-text">' +
+          esc(m.text) + '</div></div>';
+      }
+      return '<div class="qa-msg assistant' + (m.error ? ' error' : '') + '"><div class="qa-role">本地模型</div>' +
+        '<div class="qa-text">' + esc(m.error || m.text || "").replace(/\n/g, "<br>") + '</div></div>';
+    }).join("");
+    const chips = QA_SUGGESTIONS.map((q) =>
+      '<button type="button" class="qa-chip" data-q="' + esc(q) + '">' + esc(q) + '</button>').join("");
+    return '<div class="qa-box">' +
+      '<div class="qa-chips">' + chips + '</div>' +
+      (msgs ? '<div class="qa-list">' + msgs + '</div>' : '') +
+      (asking ? '<div class="qa-thinking"><span class="spinner"></span>本地模型正在结合证据回答…</div>' : '') +
+      '<div class="analyze-row qa-input-row">' +
+        '<input class="input" id="qaInput" maxlength="500" ' +
+          'placeholder="继续追问，例如：这个目录能直接删吗？里面会有登录信息吗？"' +
+          (asking ? ' disabled' : '') + '>' +
+        '<button class="btn primary" id="qaAskBtn"' + (asking ? ' disabled' : '') + '>' +
+          (asking ? "回答中…" : "追问") + '</button>' +
+      '</div>' +
+      '<div class="hint">只把当前目录的本地证据、知识包匹配、已有模型判断和最近对话发给本机模型；不会读取文档正文，也不会执行删除。</div>' +
+    '</div>';
+  }
+
+  async function askQuestion(path, question) {
+    question = String(question || "").trim();
+    if (!question || state.asking[path]) return;
+    const list = state.qa[path] || (state.qa[path] = []);
+    const history = list
+      .map((m) => ({ role: m.role, content: m.role === "assistant" ? (m.text || m.error || "") : m.text }))
+      .filter((m) => m.content);
+    list.push({ role: "user", text: question });
+    state.asking[path] = true;
+    renderDetail(true);
+    try {
+      const res = await post("/api/ask", { path: path, question: question, history: history });
+      if (res.ok) {
+        list.push({ role: "assistant", text: res.answer || "" });
+      } else {
+        list.push({ role: "assistant", error: res.error || "追问失败" });
+      }
+    } catch (e) {
+      list.push({ role: "assistant", error: String(e) });
+    } finally {
+      delete state.asking[path];
+      renderDetail(true);
+    }
+  }
+
+  function renderDetail(force) {
     const box = $("detail");
     const it = selectedItem();
     if (!it) {
+      state.detailSig = "";
       box.innerHTML = '<div class="empty-detail"><div class="empty-icon">⌕</div>' +
         '<div>选择左侧条目查看本地证据、知识包匹配和本地模型判断</div></div>';
       return;
@@ -327,6 +391,12 @@
     const cache = state.analysis[it.path];
     const shownMatches = (cache && cache.matches) ? cache.matches : matches;
     const ev = it.evidence || [];
+    const detailSig = JSON.stringify([
+      it.path, it, cache || null, state.qa[it.path] || [], !!state.asking[it.path],
+      (state.data && state.data.modelDisplay) || "",
+    ]);
+    if (!force && detailSig === state.detailSig) return;
+    state.detailSig = detailSig;
     const html =
       '<div class="detail-head">' +
         '<div style="min-width:0">' +
@@ -372,11 +442,38 @@
             (cache && cache.cached ? " · 已有缓存结果，可重新分析刷新" : "") + '</span>' +
         '</div>' +
         modelResultHtml(it.path) +
+      '</div>' +
+
+      '<div class="section"><h3>追问本地模型</h3>' +
+        qaHtml(it.path) +
       '</div>';
 
     box.innerHTML = html;
     $("revealBtn").addEventListener("click", () => { post("/api/reveal", { path: it.path }); });
     $("analyzeBtn").addEventListener("click", () => runAnalyze(it, !!cache));
+    const qaInput = $("qaInput");
+    const qaAskBtn = $("qaAskBtn");
+    if (qaAskBtn) {
+      qaAskBtn.addEventListener("click", () => {
+        if (state.asking[it.path]) return;
+        askQuestion(it.path, qaInput ? qaInput.value : "");
+      });
+    }
+    if (qaInput) {
+      qaInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          if (state.asking[it.path]) return;
+          askQuestion(it.path, qaInput.value);
+        }
+      });
+    }
+    box.querySelectorAll(".qa-chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (state.asking[it.path]) return;
+        askQuestion(it.path, btn.getAttribute("data-q") || "");
+      });
+    });
   }
 
   async function runAnalyze(it, force) {

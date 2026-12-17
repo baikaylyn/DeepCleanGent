@@ -210,6 +210,182 @@ class TestModel(unittest.TestCase):
             srv.shutdown()
 
 
+class TestFollowUpQuestion(unittest.TestCase):
+    def test_answer_question_sends_evidence_history_and_redacts_home(self):
+        captured = {}
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length") or 0)
+                captured["req"] = json.loads(self.rfile.read(n).decode("utf-8"))
+                body = json.dumps({"choices": [{"message": {
+                    "content": "```\n这是 DemoApp 的缓存，删掉后会重新生成，不影响登录配置。\n```"
+                }}]}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        srv = HTTPServer(("127.0.0.1", 0), H)
+        th = threading.Thread(target=srv.serve_forever, daemon=True)
+        th.start()
+        try:
+            settings = {
+                "modelMode": "external",
+                "modelEndpoint": "http://127.0.0.1:%d" % srv.server_address[1],
+                "modelName": "mock-model", "modelEnabled": True, "modelTimeout": 10,
+            }
+            home = os.path.expanduser("~")
+            item = {
+                "name": "DemoAppCache",
+                "path": home + "/Library/Application Support/DemoAppCache",
+                "kind": "应用数据",
+                "localHints": ["本机已安装应用匹配：DemoApp"],
+                "evidence": ["本机安装应用：DemoApp"],
+                "attributionHint": {
+                    "owner": "DemoApp", "confidence": "high",
+                    "basis": "本机已安装应用匹配",
+                    "purpose": "DemoApp 的缓存目录",
+                },
+            }
+            matches = [{"title": "DemoApp", "owner": "DemoApp", "purpose": "缓存"}]
+            history = [
+                {"role": "user", "content": "它是什么？"},
+                {"role": "assistant", "content": "它是 DemoApp 的数据目录。"},
+            ]
+            ans = model.answer_question(
+                item, matches, "能直接删吗？", history, settings,
+                analysis={"owner": "DemoApp", "purpose": "缓存目录", "confidence": "high",
+                          "basis": ["本机已安装应用匹配"]},
+            )
+            self.assertIn("DemoApp", ans)
+            req = captured["req"]
+            self.assertEqual(req["model"], "mock-model")
+            self.assertEqual(req["max_tokens"], 600)
+            msgs = req["messages"]
+            self.assertEqual(msgs[0]["role"], "system")
+            self.assertIn("existingModelAnalysis", msgs[0]["content"])
+            self.assertIn("DemoApp", msgs[0]["content"])
+            self.assertIn("~/Library/Application Support/DemoAppCache", msgs[0]["content"])
+            self.assertNotIn(home, msgs[0]["content"])
+            self.assertEqual(msgs[1]["content"], "它是什么？")
+            self.assertEqual(msgs[2]["role"], "assistant")
+            self.assertEqual(msgs[-1], {"role": "user", "content": "能直接删吗？"})
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_deep_analyze_ask_validation_and_result(self):
+        import deep_analyze
+        from unittest import mock
+        item = {"name": "Demo", "path": "/tmp/Demo"}
+        settings = {"modelMode": "external", "modelEndpoint": "http://127.0.0.1:1",
+                    "modelName": "m", "modelEnabled": True}
+        self.assertFalse(deep_analyze.ask(item, "   ", [], None, settings)["ok"])
+        self.assertIn("500", deep_analyze.ask(item, "问" * 501, [], None, settings)["error"])
+        self.assertIn("未启用", deep_analyze.ask(item, "能删吗", [], None,
+                                             {"modelEnabled": False})["error"])
+        with mock.patch.object(model, "answer_question", return_value="这是回答") as m:
+            res = deep_analyze.ask(item, "  能删吗？ ", [{"role": "user", "content": "x"}],
+                                   None, settings)
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["answer"], "这是回答")
+            self.assertEqual(res["question"], "能删吗？")
+            self.assertEqual(m.call_args[0][2], "能删吗？")
+            self.assertEqual(m.call_args[0][3], [{"role": "user", "content": "x"}])
+        with mock.patch.object(model, "answer_question", side_effect=RuntimeError("模型未启动")):
+            res = deep_analyze.ask(item, "能删吗", [], None, settings)
+            self.assertFalse(res["ok"])
+            self.assertIn("模型未启动", res["error"])
+
+
+class TestAnswerCleaning(unittest.TestCase):
+    def test_clean_answer_collapses_repeated_phrases(self):
+        raw = "这个目录包含任务工作区、文件缓存、文件缓存、文件缓存、文件缓存。\n\n\n重复句。重复句。重复句。"
+        out = model._clean_answer(raw)
+        self.assertIn("文件缓存。", out)
+        self.assertEqual(out.count("文件缓存"), 1)
+        self.assertEqual(out.count("重复句。"), 1)
+
+    def test_guard_answer_adds_warning_for_absolute_privacy_claim(self):
+        out = model._guard_answer("里面会有登录信息吗？", "这些内容不会包含登录信息。")
+        self.assertIn("无法证明绝对不含登录凭据", out)
+        hedged = model._guard_answer("里面会有登录信息吗？", "目录证据中未直接看到登录信息，建议检查配置文件。")
+        self.assertNotIn("无法证明绝对不含登录凭据", hedged)
+
+
+class TestAskEndpoint(unittest.TestCase):
+    def test_ask_route_finds_item_and_returns_answer(self):
+        import server
+        import urllib.error
+        import urllib.request
+
+        class ModelH(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length") or 0)
+                self.rfile.read(n)
+                body = json.dumps({"choices": [{"message": {
+                    "content": "Mock 追问回答：这是缓存，可重新生成。"
+                }}]}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        model_srv = HTTPServer(("127.0.0.1", 0), ModelH)
+        threading.Thread(target=model_srv.serve_forever, daemon=True).start()
+        old_app = getattr(server, "APP", None)
+        api_srv = None
+        try:
+            app_state = server.AppState()
+            app_state.settings = {
+                "modelMode": "external",
+                "modelEndpoint": "http://127.0.0.1:%d" % model_srv.server_address[1],
+                "modelName": "mock-model", "modelEnabled": True, "modelTimeout": 10,
+            }
+            item = {"name": "DemoCache", "path": "/tmp/DemoCache", "kind": "缓存",
+                    "evidence": ["本机已安装应用匹配：Demo"], "attributionHint": {"owner": "Demo"}}
+            app_state.update_state(items=[item], count=1, totalBytes=1)
+            server.APP = app_state
+            api_srv = HTTPServer(("127.0.0.1", 0), server.Handler)
+            threading.Thread(target=api_srv.serve_forever, daemon=True).start()
+            base = "http://127.0.0.1:%d" % api_srv.server_address[1]
+
+            req = urllib.request.Request(
+                base + "/api/ask",
+                data=json.dumps({"path": "/tmp/DemoCache", "question": "能删吗？",
+                                 "history": [{"role": "user", "content": "它是什么"}]}).encode("utf-8"),
+                headers={"Content-Type": "application/json"}, method="POST")
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                res = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(res.get("ok"))
+            self.assertIn("Mock 追问回答", res.get("answer"))
+            self.assertEqual(res.get("path"), "/tmp/DemoCache")
+
+            bad = urllib.request.Request(
+                base + "/api/ask",
+                data=json.dumps({"path": "/tmp/NotScanned", "question": "x"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"}, method="POST")
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                urllib.request.urlopen(bad, timeout=10)
+            self.assertEqual(ctx.exception.code, 404)
+        finally:
+            if api_srv is not None:
+                api_srv.shutdown()
+                api_srv.server_close()
+            model_srv.shutdown()
+            model_srv.server_close()
+            server.APP = old_app
+
+
 class TestAttributionCopy(unittest.TestCase):
     def test_model_apply_uses_attribution_delete_impact(self):
         import model

@@ -208,3 +208,22 @@ select.input { width: 100%; background: var(--panel2); border: 1px solid var(--l
 .attribution-purpose { font-size: 12.5px; line-height: 1.65; color: var(--text); }
 .textarea { width: 100%; box-sizing: border-box; min-height: 72px; resize: vertical; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 9px; color: var(--text); font: inherit; font-size: 12px; line-height: 1.5; }
 .update-btn { color: var(--good); border-color: rgba(89,217,161,.4); }
+
+/* 0.17.0 追问本地模型 */
+.qa-box { margin-top: 10px; }
+.qa-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.qa-chip {
+  border: 1px solid var(--line); background: var(--panel2); color: var(--muted);
+  border-radius: 999px; padding: 4px 10px; font-size: 11px; cursor: pointer; transition: .15s;
+}
+.qa-chip:hover { color: var(--text); border-color: #3d4a6a; background: #1a2235; }
+.qa-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.qa-msg { border: 1px solid var(--line); border-radius: 11px; padding: 9px 11px; background: var(--panel2); }
+.qa-msg.user { border-color: rgba(83,199,255,.28); background: rgba(83,199,255,.07); }
+.qa-msg.assistant { border-color: rgba(139,125,255,.3); background: rgba(139,125,255,.08); }
+.qa-msg.error { border-color: rgba(255,123,123,.35); background: rgba(255,123,123,.08); color: #ffb4b4; }
+.qa-role { font-size: 10.5px; color: var(--muted); margin-bottom: 3px; }
+.qa-text { font-size: 12.5px; line-height: 1.65; word-break: break-word; }
+.qa-thinking { color: var(--muted); font-size: 12px; margin: 4px 0 8px; }
+.qa-input-row { align-items: stretch; }
+.qa-input-row .input { flex: 1; min-width: 0; }

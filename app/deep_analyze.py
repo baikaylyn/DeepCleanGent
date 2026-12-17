@@ -118,6 +118,32 @@ def analyze(item, kb=None, settings=None, force=False):
     return result
 
 
+def ask(item, question, history=None, kb=None, settings=None, analysis=None):
+    """在单个目录已有证据和模型分析基础上，回答用户追问。"""
+    settings = settings or store.load_settings()
+    question = str(question or "").strip()
+    if not question:
+        return {"ok": False, "error": "请输入想追问的问题"}
+    if len(question) > 500:
+        return {"ok": False, "error": "问题太长，请控制在 500 字以内"}
+    if not settings.get("modelEnabled"):
+        return {"ok": False, "error": "本地模型未启用：可在右上角「设置」中开启。"}
+    kb = kb or knowledge_mod.KnowledgeBase()
+    matches = _matches_for(item, kb)
+    try:
+        answer = model_mod.answer_question(item, matches, question, history, settings, analysis)
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": str(exc), "path": item.get("path") or ""}
+    resolved = model_mod.resolve_model(settings)
+    return {
+        "ok": True,
+        "path": item.get("path") or "",
+        "question": question,
+        "answer": answer,
+        "modelName": resolved.get("model") or "",
+    }
+
+
 def main():
     if len(sys.argv) < 2:
         print("usage: deep_analyze.py <request.json>", file=sys.stderr)

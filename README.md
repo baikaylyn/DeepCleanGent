@@ -7,11 +7,13 @@ DeepCleanGent 复用 ClearGent 的扫描内核，但目标不同：不只判断�
 ## 下载安装
 
 - Release 页面：<https://github.com/baikaylyn/DeepCleanGent/releases/latest>
-- 安装包：`DeepCleanGent-0.16.1.dmg`（macOS 11+，Apple Silicon 使用包内 arm64 运行时，Intel 首次使用自动下载 x64 运行时；模型首次使用在 App 内下载）
+- 安装包：`DeepCleanGent-0.17.0.dmg`（macOS 11+，Apple Silicon 使用包内 arm64 运行时，Intel 首次使用自动下载 x64 运行时；模型首次使用在 App 内下载）
 - 首次打开如遇系统拦阻：右键 App → 打开，或到「系统设置 → 隐私与安全性」允许。
 
-## 当前版本（0.16.1）
+## 当前版本（0.17.0）
 
+- 新增「追问本地模型」：选中任意目录后，可在详情页继续追问本地模型（如「能直接删吗」「为什么现在还在」「会不会有登录信息」），模型只基于当前目录的本地证据、知识包匹配、已有模型判断和最近 6 条对话回答，并加入重复短语/重复句清理与采样惩罚，抑制 1.5B 小模型偶发复读；涉及登录/密码/密钥等敏感追问时不允许断言「绝对不含」，会追加谨慎提示；附带 4 个快捷问题，输入框支持回车发送，历史对话按目录分开保存在本次会话中，不落盘、不执行任何删除。
+- 详情页在后台 900ms 轮询刷新时改为按内容签名比对，仅当条目、分析结果、追问状态或模型名称变化时才重绘，避免输入框内容与焦点被轮询清空。
 - macOS 原生 WKWebView 外壳（`/Applications/DeepCleanGent.app`），内部启动 App 自带的独立 Python 运行时运行本地服务（用户无需另装 Python / Command Line Tools），只监听 `127.0.0.1`。
 - 扫描 ClearGent 的残留 / 缓存 / 大文件位置，并补充主目录顶层隐藏目录（≥30 MB，最多 40 个；跳过 `.Trash` / `.ssh` / `.git` 等）。
 - 内置知识库 `app/data/knowledge.json`（103 条），按目录名、bundle id、路径和关键词命中并返回匹配理由。

@@ -37,6 +37,18 @@ SYSTEM_PROMPT = """你是 DeepCleanGent 的目录归属分析助手。你只能�
 7. 不要给出自动删除指令，只说明删除影响。"""
 
 
+
+QA_SYSTEM_PROMPT = """你是 DeepCleanGent 的目录解释助手，正在回答用户关于当前扫描条目的追问。
+请用简体中文简洁回答，控制在 260 字以内，直接回答问题，不要输出 Markdown 代码块。
+只能根据提供的目录上下文、本地证据、知识包条目和已有模型分析作答：
+1. 上下文里没有依据的软件名、路径、命令或结论不要编造；被问到的具体信息（例如是否含登录信息）在目录名、文件名和证据里没有直接出现时，要明确说「目录证据中未直接看到……」，并基于目录内已有的文件/子目录给出谨慎判断，不要用一句「现有证据不足」结束回答；
+2. suggestedOwner 或 existingModelAnalysis.owner 非空时就是明确归属，回答中必须点名这个软件；suggestedPurpose、suggestedWhyLeft、suggestedDeleteImpact 是程序根据本机证据算出的已知结论，回答用途、是否可删、为什么还在时直接基于它们展开，不要改成别的软件，也不要回答「无法确定」；
+3. 被问到登录信息、密码、密钥、账号、支付等敏感信息时，只能回答「目录证据中未直接看到」，绝不能断言「不会包含/没有/不含」；
+4. 涉及删除时只说明风险和影响，不建议直接删除未确认归属的目录，也不要假装已经执行了任何删除操作；
+5. 不要暴露或改写主目录用户名；
+6. 对话历史仅供理解上下文，请只回答最后一条最新问题，不要照抄之前的回答；最新问题与之前不同时，必须针对最新问题给出新的回答。"""
+
+
 def endpoint_url(endpoint):
     url = (endpoint or "").strip()
     if not url:
@@ -133,6 +145,7 @@ def build_payload(item, matches):
     if _is_placeholder(why):
         why = ""
     attr = item.get("attributionHint") or {}
+    install = attr.get("installStatus") if isinstance(attr, dict) else None
     mtime = item.get("mtime") or 0
     last_modified = ""
     try:
@@ -153,6 +166,14 @@ def build_payload(item, matches):
             "suggestedOwner": attr.get("owner") or "",
             "suggestedOwnerBasis": _redact(attr.get("basis") or ""),
             "suggestedOwnerConfidence": attr.get("confidence") or "",
+            "suggestedPurpose": _redact(attr.get("purpose") or ""),
+            "suggestedWhyLeft": _redact(attr.get("whyLeft") or ""),
+            "suggestedDeleteImpact": _redact(attr.get("deleteImpact") or ""),
+            "installStatus": {
+                "state": install.get("state") or "",
+                "note": _redact(install.get("note") or ""),
+                "advice": _redact(install.get("advice") or ""),
+            } if isinstance(install, dict) and install else {},
             "localHints": [_redact(x) for x in hints[:12]],
             "evidence": [_redact(x) for x in evidence[:20]],
         },
@@ -395,7 +416,7 @@ def _apply_attribution(item, parsed, matches=None):
     return parsed
 
 
-def analyze_item(item, matches, settings):
+def _resolve_endpoint(settings):
     resolved = resolve_model(settings)
     if resolved["mode"] == "builtin":
         st = resolved.get("runtime") or {}
@@ -415,6 +436,11 @@ def analyze_item(item, matches, settings):
         timeout = max(5, min(300, int(timeout)))
     except (TypeError, ValueError):
         timeout = 90
+    return endpoint, model, timeout
+
+
+def analyze_item(item, matches, settings):
+    endpoint, model, timeout = _resolve_endpoint(settings)
     payload = {
         "model": model,
         "messages": [
@@ -428,3 +454,100 @@ def analyze_item(item, matches, settings):
     raw = _post_json(endpoint, payload, settings.get("modelApiKey") or "", timeout)
     content = _extract_content(raw)
     return _apply_attribution(item, _parse_model_json(content), matches)
+
+
+def _strip_code_fence(text):
+    s = str(text or "").strip()
+    if s.startswith("```"):
+        lines = s.splitlines()
+        if lines and lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip().startswith("```"):
+            lines = lines[:-1]
+        s = "\n".join(lines).strip()
+    return s
+
+
+_SENSITIVE_QUESTION_RE = re.compile(r"登录|密码|密钥|凭据|token|cookie|账号|账户|支付|隐私|授权", re.I)
+_ABSENCE_CLAIM_RE = re.compile(
+    r"(不会包含|不包含|不含|不会存储|不存储|不会保存|不保存|不会涉及|不涉及|没有|无)"
+    r"(?:任何)?(登录|密码|密钥|凭据|token|账号|账户|cookie|隐私|支付)", re.I)
+
+
+def _guard_answer(question, answer):
+    """涉及敏感信息时，禁止小模型把「没看到」说成「绝对没有」。"""
+    if _SENSITIVE_QUESTION_RE.search(str(question or "")) and _ABSENCE_CLAIM_RE.search(str(answer or "")):
+        note = "提示：目录名和文件名无法证明绝对不含登录凭据或密钥；清理前建议先备份并人工检查配置文件。"
+        if note not in answer:
+            answer = answer.rstrip() + "\n\n" + note
+    return answer
+
+
+def _clean_answer(text):
+    """清理小模型偶发的重复短语与连续重复句，避免回答出现复读。"""
+    s = str(text or "").strip()
+    prev = None
+    while prev != s:
+        prev = s
+        s = re.sub(r'([^、，,；;。！？\n]{2,24})(?:[、，,；;]\1)+', r'\1', s)
+    prev = None
+    while prev != s:
+        prev = s
+        s = re.sub(r'([^。！？\n]{2,80}[。！？])(?:\s*\1)+', r'\1', s)
+        s = re.sub(r'\n{3,}', '\n\n', s)
+    lines = []
+    for ln in s.splitlines():
+        ln = ln.strip()
+        if ln and lines and ln == lines[-1]:
+            continue
+        lines.append(ln)
+    return "\n".join(lines).strip()[:2000]
+
+
+def answer_question(item, matches, question, history, settings, analysis=None):
+    """针对单个目录回答用户追问；只携带本地证据、知识包、已有分析和最近对话。"""
+    endpoint, model, timeout = _resolve_endpoint(settings)
+    context = build_payload(item, matches)
+    if isinstance(analysis, dict) and analysis:
+        basis = analysis.get("basis") or []
+        if isinstance(basis, str):
+            basis = [basis]
+        context["existingModelAnalysis"] = {
+            "owner": _redact(analysis.get("owner") or ""),
+            "purpose": _redact(analysis.get("purpose") or ""),
+            "whyLeft": _redact(analysis.get("whyLeft") or ""),
+            "deleteImpact": _redact(analysis.get("deleteImpact") or ""),
+            "confidence": analysis.get("confidence") or "",
+            "basis": [_redact(x) for x in basis[:5]],
+        }
+    messages = [{
+        "role": "system",
+        "content": QA_SYSTEM_PROMPT + "\n\n目录上下文（JSON）：\n" +
+                   json.dumps(context, ensure_ascii=False),
+    }]
+    clean_history = []
+    for h in (history or [])[-6:]:
+        if not isinstance(h, dict):
+            continue
+        role = h.get("role")
+        content = str(h.get("content") or h.get("text") or "").strip()
+        if role not in ("user", "assistant") or not content:
+            continue
+        clean_history.append({"role": role, "content": _redact(content)[:1200]})
+    messages.extend(clean_history)
+    messages.append({"role": "user", "content": _redact(question).strip()})
+    payload = {
+        "model": model,
+        "messages": messages,
+        "temperature": 0.15,
+        "stream": False,
+        "max_tokens": 600,
+        "frequency_penalty": 0.5,
+        "presence_penalty": 0.2,
+    }
+    raw = _post_json(endpoint, payload, settings.get("modelApiKey") or "", timeout)
+    answer = _clean_answer(_strip_code_fence(_extract_content(raw)))
+    answer = _guard_answer(question, answer)
+    if not answer:
+        raise RuntimeError("本地模型没有返回回答，请重试")
+    return answer
