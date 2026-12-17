@@ -7,6 +7,7 @@ DeepCleanGent-Knowledge 仓库再发版。
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -83,22 +84,49 @@ def _entry_from_item(item, model_result):
     }
 
 
+def _path_hash(path):
+    return hashlib.sha1(str(path or "").encode("utf-8")).hexdigest()[:6]
+
+
+def _norm_path(path):
+    try:
+        return os.path.normpath(str(path or ""))
+    except Exception:  # noqa: BLE001
+        return str(path or "")
+
+
 def record_candidate(item, model_result):
-    """记录/更新一条候选；返回候选条目。"""
+    """记录/更新一条候选；同一路径更新原条目，不同路径同名目录自动加路径哈希避免 id 冲突。"""
     path = CANDIDATES_PATH
     doc = _read(path)
     entries = doc.get("entries") if isinstance(doc.get("entries"), list) else []
     entry = _entry_from_item(item, model_result)
-    key = entry.get("id") or entry.get("title")
+    entry_path = _norm_path(entry.get("candidatePath"))
     replaced = False
     for i, old in enumerate(entries):
         if not isinstance(old, dict):
             continue
-        if (old.get("id") or old.get("title")) == key:
+        old_path = _norm_path(old.get("candidatePath"))
+        if entry_path and old_path and old_path == entry_path:
+            # 同一路径重复分析：保留原 id，避免已经人工关联的 id 漂移
+            old_id = str(old.get("id") or "")
+            if old_id:
+                entry["id"] = old_id
             entries[i] = entry
             replaced = True
             break
     if not replaced:
+        used = {str(old.get("id") or "") for old in entries if isinstance(old, dict)}
+        base_id = entry.get("id") or ("candidate-" + _slug(entry.get("name") or entry.get("title")))
+        entry["id"] = base_id
+        if base_id in used:
+            suffix = _path_hash(entry_path or entry.get("title"))
+            candidate_id = "%s-%s" % (base_id, suffix)
+            n = 2
+            while candidate_id in used:
+                candidate_id = "%s-%s-%d" % (base_id, suffix, n)
+                n += 1
+            entry["id"] = candidate_id
         entries.append(entry)
     if len(entries) > MAX_CANDIDATES:
         entries = entries[-MAX_CANDIDATES:]

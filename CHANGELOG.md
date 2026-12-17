@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.6.1 — 2026-12-17
+
+- 知识包扩充到 **50 条**：补齐 Trae / Trae CN、OpenAI Codex、MiniMax、微信小程序运行环境、流量监控器 联通版、Cursor、VS Code、Wine、npm/Yarn/pnpm、Ollama、Android 模拟器、Flutter pub、Conda、Maven、pyenv/rbenv、Jupyter、Expo、Terraform、Kubernetes、SDKMAN、CocoaPods、PlatformIO、ESP-IDF、联通云盘、Playwright 等常见数据目录，以及 `~/Library/Caches` 下的 GeoServices、helpd、TypeScript、cacheimage、App Store、Apple 媒体服务、网易 UU 远程、腾讯 WorkBuddy、EdgeUpdater、小米互联等缓存归属；内置 `app/data/knowledge.json` 同步更新。
+- 候选知识 id 冲突修复：不同路径的同名目录不再互相覆盖，第二个起自动追加路径哈希后缀；同一路径重复分析保留原 id，只更新内容。
+- 自选目录扫描性能保护：单个目录最多遍历 2 万文件 / 6 层 / 2.5 秒，总耗时上限 12 秒；达到上限时显示“快速估算（已到遍历上限）”，不再长时间卡住；自动跳过 `/`、`/tmp`、`/System`、`/Volumes` 根等系统与临时目录；扫描时逐项显示进度（如 1/3），完成状态提示跳过数量；设置界面补充说明。
+- 新增候选 id 冲突与扫描上限单测，共 19 项单测。
+
 ## 0.6.0 — 2026-12-17
 
 - 软件检查更新：新增 `app/updater.py` 读取 GitHub 最新 Release（api.github.com，带 10 分钟缓存），与 Info.plist 当前版本比较；顶部发现新版本时显示入口，设置里可手动「检查更新」并打开发布页（`GET /api/update/check`、`POST /api/open-url`）。

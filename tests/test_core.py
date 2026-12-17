@@ -23,6 +23,28 @@ class TestKnowledge(unittest.TestCase):
         self.assertTrue(matches)
         self.assertEqual(matches[0]["id"], "dot-local")
 
+    def test_bundled_pack_covers_caches_and_dev_dirs(self):
+        kb = knowledge.KnowledgeBase()
+        self.assertGreaterEqual(len(kb.entries), 40)
+        cases = {
+            ("Caches/com.apple.helpd", "~/.library/caches/com.apple.helpd"): "caches-helpd",
+            ("Caches/GeoServices", "~/Library/Caches/GeoServices"): "caches-geoservices",
+            ("Caches/com.apple.appstoreagent", "~/Library/Caches/com.apple.appstoreagent"): "caches-appstoreagent",
+            ("Caches/typescript", "~/Library/Caches/typescript"): "caches-typescript",
+            (".trae-cn", "~/.trae-cn"): "dot-trae-cn",
+            (".codex", "~/.codex"): "dot-codex",
+            (".wxapplet", "~/.wxapplet"): "dot-wxapplet",
+            (".platformio", "~/.platformio"): "dot-platformio",
+            (".espressif", "~/.espressif"): "dot-espressif",
+            ("wocloud", "~/Library/Application Support/wocloud"): "wocloud",
+        }
+        for (name, path), eid in cases.items():
+            hits = kb.lookup(name, os.path.expanduser(path))
+            self.assertTrue(hits, "没有匹配到 %s" % name)
+            self.assertEqual(hits[0]["id"], eid, "匹配错条目：%s" % name)
+        ids = [e["id"] for e in kb.entries]
+        self.assertEqual(len(ids), len(set(ids)))
+
     def test_sync_manifest_and_sha(self):
         tmp = tempfile.mkdtemp()
         pack = {
@@ -208,6 +230,28 @@ class TestCandidates(unittest.TestCase):
             candidates.CANDIDATES_PATH = old
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_same_name_different_paths_get_unique_ids(self):
+        import candidates
+        tmp = tempfile.mkdtemp()
+        old = candidates.CANDIDATES_PATH
+        try:
+            candidates.CANDIDATES_PATH = os.path.join(tmp, "candidates.json")
+            res = {"owner": "Demo", "purpose": "缓存", "confidence": "medium"}
+            a = candidates.record_candidate({"name": "Cache", "path": "/Users/demo/A/Cache"}, res)
+            b = candidates.record_candidate({"name": "Cache", "path": "/Users/demo/B/Cache"}, res)
+            self.assertEqual(len(candidates.list_candidates()), 2)
+            self.assertNotEqual(a["id"], b["id"])
+            self.assertTrue(a["id"].startswith("candidate-cache"))
+            self.assertTrue(b["id"].startswith("candidate-cache-"))
+            # 同一路径重复记录只更新，不新增，且 id 保持稳定
+            a2 = candidates.record_candidate({"name": "Cache", "path": "/Users/demo/A/Cache"}, {"owner": "Demo2"})
+            self.assertEqual(a2["id"], a["id"])
+            self.assertEqual(len(candidates.list_candidates()), 2)
+            self.assertEqual({x["id"] for x in candidates.list_candidates()}, {a["id"], b["id"]})
+        finally:
+            candidates.CANDIDATES_PATH = old
+            shutil.rmtree(tmp, ignore_errors=True)
+
 
 class TestCandidatesManage(unittest.TestCase):
     def test_update_delete_merge_local(self):
@@ -332,7 +376,9 @@ class TestScanScope(unittest.TestCase):
     def test_extra_dirs_and_settings(self):
         import deep_engine
         import store
-        tmp = tempfile.mkdtemp()
+        base = "/Users/Shared" if os.path.isdir("/Users/Shared") and os.access("/Users/Shared", os.W_OK) else None
+        tmp = tempfile.mkdtemp(dir=base)
+        old_max = deep_engine.EXTRA_SCAN_MAX_FILES
         try:
             d1 = os.path.join(tmp, "proj")
             os.makedirs(d1)
@@ -341,14 +387,38 @@ class TestScanScope(unittest.TestCase):
             missing = os.path.join(tmp, "not-exist")
             link = os.path.join(tmp, "link")
             os.symlink(d1, link)
-            items = deep_engine.scan_extra_dirs([d1, missing, link, "relative/path"])
+            skipped = []
+            seen_progress = []
+            items = deep_engine.scan_extra_dirs(
+                [d1, missing, link, "relative/path"],
+                progress=lambda done, total, path: seen_progress.append((done, total, path)),
+                skipped=skipped,
+            )
             self.assertEqual(len(items), 1)
             self.assertEqual(items[0]["location"], "custom")
             self.assertEqual(items[0]["path"], d1)
+            self.assertFalse(items[0]["sizeTruncated"])
+            self.assertEqual(len(seen_progress), 1)
+            self.assertEqual(len(skipped), 3)
+            # 系统/临时目录自动跳过
+            skipped2 = []
+            sys_items = deep_engine.scan_extra_dirs(["/tmp", "/System", "/Volumes"], skipped=skipped2)
+            self.assertEqual(sys_items, [])
+            self.assertEqual(len(skipped2), 3)
+            # 超过文件数上限时改为快速估算并标记 sizeTruncated
+            deep_engine.EXTRA_SCAN_MAX_FILES = 2
+            for i in range(5):
+                with open(os.path.join(d1, "f%d.txt" % i), "w", encoding="utf-8") as fh:
+                    fh.write("x" * 100)
+            trunc = deep_engine.scan_extra_dirs([d1])
+            self.assertEqual(len(trunc), 1)
+            self.assertTrue(trunc[0]["sizeTruncated"])
+            self.assertIn("快速估算", trunc[0]["whatItIs"])
             self.assertIn("includeLibraryCaches", store.DEFAULT_SETTINGS)
             self.assertTrue(store.DEFAULT_SETTINGS["includeLibraryCaches"])
             self.assertEqual(store.DEFAULT_SETTINGS["extraScanDirs"], [])
         finally:
+            deep_engine.EXTRA_SCAN_MAX_FILES = old_max
             shutil.rmtree(tmp, ignore_errors=True)
 
 

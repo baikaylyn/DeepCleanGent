@@ -144,12 +144,86 @@ def scan_library_caches(root=None, limit=CACHES_LIMIT, min_bytes=CACHES_MIN_BYTE
     return [_cache_item(name, size, path, root=root) for name, size, path in found[:limit]]
 
 
-def _extra_dir_item(path, size):
+EXTRA_SCAN_MAX_FILES = 20000
+EXTRA_SCAN_MAX_DEPTH = 6
+EXTRA_SCAN_MAX_SECONDS = 2.5
+EXTRA_SCAN_TOTAL_SECONDS = 12.0
+EXTRA_SKIP_EXACT = {"/", "/tmp", "/var", "/etc", "/private", "/private/tmp", "/private/var", "/private/etc", "/cores", "/Volumes"}
+EXTRA_SKIP_PREFIXES = (
+    "/System", "/private/tmp", "/private/var/folders", "/private/etc",
+    "/dev", "/proc", "/sys",
+)
+
+
+def _extra_skip_reason(path):
+    """系统目录/临时目录不该作为普通自选目录深度遍历，返回跳过原因。"""
+    try:
+        real = os.path.realpath(path)
+    except OSError:
+        real = path
+    if real in EXTRA_SKIP_EXACT:
+        return "系统或临时目录"
+    for prefix in EXTRA_SKIP_PREFIXES:
+        if real == prefix or real.startswith(prefix.rstrip("/") + "/"):
+            return "系统或临时目录"
+    return ""
+
+
+def _fast_dir_stats(path, max_files=None, max_depth=None, max_seconds=None):
+    """有上限的目录体积估算：超过文件数/深度/时间上限就停止深入并标记 truncated。"""
+    max_files = EXTRA_SCAN_MAX_FILES if max_files is None else max_files
+    max_depth = EXTRA_SCAN_MAX_DEPTH if max_depth is None else max_depth
+    max_seconds = EXTRA_SCAN_MAX_SECONDS if max_seconds is None else max_seconds
+    deadline = time.monotonic() + max(0.05, float(max_seconds))
+    total = 0
+    files = 0
+    truncated = False
+    stack = [(path, 0)]
+    stop = False
+    while stack and not stop:
+        if time.monotonic() > deadline or files >= max_files:
+            truncated = True
+            break
+        current, depth = stack.pop()
+        try:
+            it = os.scandir(current)
+        except OSError:
+            continue
+        with it:
+            for entry in it:
+                if files >= max_files or time.monotonic() > deadline:
+                    truncated = True
+                    stop = True
+                    break
+                try:
+                    if entry.is_symlink():
+                        continue
+                    if entry.is_dir(follow_symlinks=False):
+                        if depth < max_depth:
+                            stack.append((entry.path, depth + 1))
+                        else:
+                            truncated = True
+                    elif entry.is_file(follow_symlinks=False):
+                        files += 1
+                        total += entry.stat(follow_symlinks=False).st_size
+                except OSError:
+                    continue
+    return total, files, truncated
+
+
+def _extra_dir_item(path, size, files=0, truncated=False):
     name = os.path.basename(path.rstrip(os.sep)) or path
     try:
         mtime = os.path.getmtime(path)
     except OSError:
         mtime = 0
+    if truncated:
+        what = ("用户指定纳入只读分析的目录「%s」，快速估算占用约 %s（达到遍历上限，没有继续深入所有子目录）。"
+                % (name, large._human(size)))
+        ev = ["约 %s · 快速估算（%d 个文件，已到遍历上限）" % (large._human(size), files), path]
+    else:
+        what = "用户指定纳入只读分析的目录「%s」，当前占用 %s。" % (name, large._human(size))
+        ev = ["%s · 目录汇总" % large._human(size), path]
     return {
         "id": path,
         "name": name,
@@ -161,35 +235,61 @@ def _extra_dir_item(path, size):
         "mtime": mtime,
         "risk": "caution",
         "kind": "自定义扫描目录",
-        "whatItIs": "用户指定纳入只读分析的目录「%s」，当前占用 %s。" % (name, large._human(size)),
+        "whatItIs": what,
         "whyLeft": "由用户在设置里手动加入扫描范围；本软件只读取目录结构和名称线索，不会自动修改或删除。",
         "confidence": "low",
         "relatedApp": "",
-        "evidence": ["%s · 目录汇总" % large._human(size), path],
+        "evidence": ev,
+        "sizeTruncated": bool(truncated),
+        "fileCountEstimate": files,
     }
 
 
-def scan_extra_dirs(dirs):
-    """只读分析用户指定的绝对路径目录（跳过不存在、符号链接或非目录项）。"""
+def scan_extra_dirs(dirs, progress=None, skipped=None):
+    """只读分析用户指定的绝对路径目录；有文件数/深度/时间上限，跳过系统临时目录。"""
     out = []
     seen = set()
+    total = len([d for d in (dirs or []) if isinstance(d, str) and d.strip()])
+    done = 0
+    deadline = time.monotonic() + EXTRA_SCAN_TOTAL_SECONDS
     for raw in dirs or []:
+        done += 1
         if not isinstance(raw, str):
             continue
         path = os.path.expanduser(raw.strip())
         if not path or not os.path.isabs(path):
+            if skipped is not None:
+                skipped.append((raw, "不是绝对路径"))
             continue
         path = os.path.normpath(path)
-        if path in seen or os.path.islink(path) or not os.path.isdir(path):
+        if path in seen:
             continue
         seen.add(path)
+        if os.path.islink(path) or not os.path.isdir(path):
+            if skipped is not None:
+                skipped.append((path, "不存在、是符号链接或不是目录"))
+            continue
+        reason = _extra_skip_reason(path)
+        if reason:
+            if skipped is not None:
+                skipped.append((path, reason))
+            continue
+        remaining = deadline - time.monotonic()
+        if remaining <= 0.05:
+            if skipped is not None:
+                skipped.append((path, "达到自定义目录总耗时上限"))
+            continue
+        if progress is not None:
+            try:
+                progress(done, total, path)
+            except Exception:  # noqa: BLE001
+                pass
         try:
-            size = core.directory_size(path)
+            size, files, truncated = _fast_dir_stats(path, max_seconds=min(EXTRA_SCAN_MAX_SECONDS, remaining))
         except Exception:  # noqa: BLE001
-            size = 0
-        out.append(_extra_dir_item(path, size))
+            size, files, truncated = 0, 0, True
+        out.append(_extra_dir_item(path, size, files=files, truncated=truncated))
     return out
-
 
 def enrich_with_knowledge(items, kb):
     try:
@@ -259,10 +359,20 @@ def run_scan(manager, kb):
                     existing.add(it.get("path"))
 
         extra_dirs = settings.get("extraScanDirs") or []
+        extra_skipped = []
         if extra_dirs:
             manager.update_state(status="正在只读分析自定义目录…", progress=0.86)
+
+            def _extra_progress(done, total, path):
+                frac = float(done) / max(1, int(total))
+                manager.update_state(
+                    status="正在只读分析自定义目录（%d/%d）：%s…" % (
+                        done, total, os.path.basename(path.rstrip(os.sep)) or path),
+                    progress=min(0.91, 0.86 + 0.05 * frac),
+                )
+
             try:
-                extra = scan_extra_dirs(extra_dirs)
+                extra = scan_extra_dirs(extra_dirs, progress=_extra_progress, skipped=extra_skipped)
             except Exception:  # noqa: BLE001
                 extra = []
             for it in extra:
@@ -277,8 +387,9 @@ def run_scan(manager, kb):
         total = sum((it.get("sizeBytes") or 0) for it in items)
         manager.update_state(
             items=items, progress=1.0,
-            status="扫描完成：%d 项，其中 %d 项可深度分析"
-                   % (len(items), sum(1 for x in items if x.get("needsDeep"))),
+            status=("扫描完成：%d 项，其中 %d 项可深度分析"
+                    % (len(items), sum(1 for x in items if x.get("needsDeep"))))
+                   + ("，跳过 %d 个无效或系统目录" % len(extra_skipped) if extra_skipped else ""),
             totalBytes=total, finishedAt=time.time(), running=False,
         )
     except Exception as exc:  # noqa: BLE001
