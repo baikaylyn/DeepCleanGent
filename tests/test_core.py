@@ -386,6 +386,90 @@ class TestAskEndpoint(unittest.TestCase):
             server.APP = old_app
 
 
+class TestScanHistory(unittest.TestCase):
+    def test_annotate_and_record_first_second_and_removed(self):
+        import history
+        import tempfile
+        MB = 1024 * 1024
+        with tempfile.TemporaryDirectory() as td:
+            hp = os.path.join(td, "history.json")
+            items1 = [
+                {"name": "A", "path": "/tmp/A", "sizeBytes": 100 * MB,
+                 "attributionHint": {"owner": "AppA"}},
+                {"name": "B", "path": "/tmp/B", "sizeBytes": 200 * MB,
+                 "attributionHint": {"owner": "AppB"}},
+            ]
+            s1 = history.annotate_and_record(items1, at=1000, path=hp)
+            self.assertTrue(s1["firstScan"])
+            self.assertEqual(s1["newCount"], 0)
+            self.assertEqual([x["historyChange"]["state"] for x in items1], ["baseline", "baseline"])
+            self.assertTrue(os.path.exists(hp))
+
+            items2 = [
+                {"name": "A", "path": "/tmp/A", "sizeBytes": 100 * MB,
+                 "attributionHint": {"owner": "AppA"}},
+                {"name": "B", "path": "/tmp/B", "sizeBytes": 250 * MB,
+                 "attributionHint": {"owner": "AppB"}},
+                {"name": "C", "path": "/tmp/C", "sizeBytes": 50 * MB,
+                 "attributionHint": {"owner": "AppC"}},
+            ]
+            s2 = history.annotate_and_record(items2, at=2000, path=hp)
+            self.assertFalse(s2["firstScan"])
+            self.assertEqual(s2["previousAt"], 1000)
+            self.assertEqual(s2["newCount"], 1)
+            self.assertEqual(s2["grownCount"], 1)
+            self.assertEqual(s2["shrankCount"], 0)
+            self.assertEqual(s2["changedCount"], 2)
+            self.assertEqual(s2["deltaBytes"], 100 * MB)
+            self.assertEqual(items2[0]["historyChange"]["state"], "same")
+            self.assertEqual(items2[1]["historyChange"]["state"], "grown")
+            self.assertEqual(items2[1]["historyChange"]["deltaBytes"], 50 * MB)
+            self.assertEqual(items2[2]["historyChange"]["state"], "new")
+            self.assertEqual(items2[2]["historyChange"]["deltaBytes"], 50 * MB)
+
+            items3 = [
+                {"name": "A", "path": "/tmp/A", "sizeBytes": 100 * MB},
+                {"name": "B", "path": "/tmp/B", "sizeBytes": 200 * MB},
+            ]
+            s3 = history.annotate_and_record(items3, at=3000, path=hp)
+            self.assertEqual(s3["shrankCount"], 1)
+            self.assertEqual(items3[1]["historyChange"]["state"], "shrank")
+            self.assertEqual(items3[1]["historyChange"]["deltaBytes"], -50 * MB)
+            self.assertEqual(s3["removedCount"], 1)
+            self.assertEqual(s3["removed"][0]["name"], "C")
+            self.assertEqual(s3["removedBytes"], 50 * MB)
+
+    def test_small_size_noise_is_same_and_missing_owner_tolerated(self):
+        import history
+        import tempfile
+        MB = 1024 * 1024
+        with tempfile.TemporaryDirectory() as td:
+            hp = os.path.join(td, "history.json")
+            history.annotate_and_record([{"name": "A", "path": "/tmp/A", "sizeBytes": 100 * MB}], at=1, path=hp)
+            items = [{"name": "A", "path": "/tmp/A", "sizeBytes": 100 * MB + 100 * 1024}]
+            s = history.annotate_and_record(items, at=2, path=hp)
+            self.assertEqual(s["changedCount"], 0)
+            self.assertEqual(s["sameCount"], 1)
+            self.assertEqual(items[0]["historyChange"]["state"], "same")
+
+    def test_corrupt_history_and_snapshot_limit(self):
+        import history
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            hp = os.path.join(td, "history.json")
+            with open(hp, "w", encoding="utf-8") as fh:
+                fh.write("{not json")
+            s = history.annotate_and_record([{"name": "A", "path": "/tmp/A", "sizeBytes": 10}], at=1, path=hp)
+            self.assertTrue(s["firstScan"])
+            for i in range(2, 14):
+                history.annotate_and_record(
+                    [{"name": "A", "path": "/tmp/A", "sizeBytes": 10 * 1024 * 1024 + i}],
+                    at=i, path=hp)
+            snaps = history._load(hp)
+            self.assertEqual(len(snaps), history.MAX_SNAPSHOTS)
+            self.assertEqual(snaps[-1]["at"], 13)
+
+
 class TestAttributionCopy(unittest.TestCase):
     def test_model_apply_uses_attribution_delete_impact(self):
         import model

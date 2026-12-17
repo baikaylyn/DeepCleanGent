@@ -7,6 +7,7 @@ import re
 import time
 
 import core
+import history
 import large
 import local_evidence
 
@@ -789,11 +790,15 @@ def run_scan(manager, kb):
 
         manager.update_state(status="正在提取本地线索并匹配知识包…", progress=0.92)
         enrich_with_knowledge(items, kb)
+        try:
+            history_summary = history.annotate_and_record(items)
+        except Exception:  # noqa: BLE001
+            history_summary = None
         items.sort(key=lambda x: (not x.get("needsDeep"), -(x.get("sizeBytes") or 0)))
 
         total = sum((it.get("sizeBytes") or 0) for it in items)
         manager.update_state(
-            items=items, progress=1.0,
+            items=items, progress=1.0, history=history_summary,
             status=("扫描完成：%d 项，其中 %d 项可深度分析"
                     % (len(items), sum(1 for x in items if x.get("needsDeep"))))
                    + ("，跳过 %d 个无效或系统目录" % len(extra_skipped) if extra_skipped else ""),

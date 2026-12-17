@@ -46,6 +46,7 @@ class AppState:
             "totalBytes": 0,
             "finishedAt": None,
             "error": None,
+            "history": None,
         }
         self.scan_thread = None
         self.knowledge_notice = ""

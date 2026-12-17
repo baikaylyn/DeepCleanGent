@@ -40,6 +40,10 @@
     <div class="progress"><div id="batchProgressBar" class="progress-bar"></div></div>
     <button id="batchCancelBtn" class="btn small ghost">取消</button>
   </section>
+  <section id="historyBar" class="history-bar hidden">
+    <span id="historyText" class="history-text"></span>
+    <button id="historyChangedBtn" class="btn small ghost">只看变化</button>
+  </section>
 
   <main class="main">
     <aside class="sidebar">
@@ -55,6 +59,7 @@
         <button class="tab" data-filter="containers">应用容器</button>
         <button class="tab" data-filter="extras">其他残留</button>
         <button class="tab" data-filter="residue">可能残留</button>
+        <button class="tab" data-filter="changed">较上次变化</button>
       </div>
       <div id="itemList" class="item-list">
         <div class="empty">点击右上角「重新扫描」开始。</div>

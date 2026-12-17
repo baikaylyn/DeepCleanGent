@@ -67,6 +67,87 @@
     return items().find((it) => it.path === state.selectedPath) || null;
   }
 
+  function isChangedItem(it) {
+    const st = (it.historyChange || {}).state;
+    return st === "new" || st === "grown" || st === "shrank";
+  }
+
+  function signedBytes(bytes) {
+    const n = Number(bytes || 0);
+    return (n >= 0 ? "+" : "-") + human(Math.abs(n));
+  }
+
+  function timeShort(ts) {
+    if (!ts) return "";
+    const d = new Date(Number(ts) * 1000);
+    const p = (x) => String(x).padStart(2, "0");
+    return (d.getMonth() + 1) + "/" + d.getDate() + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+
+  function historyTagHtml(it) {
+    const h = it.historyChange || {};
+    if (h.state === "new") return '<span class="hist-pill new">新增</span>';
+    if (h.state === "grown") return '<span class="hist-pill up">+' + human(Math.abs(h.deltaBytes)) + '</span>';
+    if (h.state === "shrank") return '<span class="hist-pill down">-' + human(Math.abs(h.deltaBytes)) + '</span>';
+    return "";
+  }
+
+  function historyDetailHtml(it) {
+    const h = it.historyChange;
+    if (!h) return "";
+    const hist = (state.data && state.data.history) || {};
+    if (h.state === "baseline") {
+      return '<div class="kb-reason" style="margin-top:6px">扫描历史：首次扫描，已记录为基线；下次扫描开始对比变化。</div>';
+    }
+    if (h.state === "new") {
+      return '<div class="kb-reason" style="margin-top:6px">扫描历史：上次扫描（' + esc(timeShort(hist.previousAt) || "未知时间") +
+        '）未出现这个目录。</div>';
+    }
+    if (h.state === "grown" || h.state === "shrank") {
+      return '<div class="kb-reason" style="margin-top:6px">扫描历史：上次扫描（' + esc(timeShort(hist.previousAt) || "未知时间") +
+        '）为 ' + human(h.previousSizeBytes) + '，本次 ' + human(it.sizeBytes) + '（' + signedBytes(h.deltaBytes) + '）。</div>';
+    }
+    return "";
+  }
+
+  function renderHistoryBar() {
+    const bar = $("historyBar");
+    if (!bar) return;
+    const d = state.data || {};
+    const h = d.history;
+    if (!h || d.running) {
+      bar.classList.add("hidden");
+      return;
+    }
+    bar.classList.remove("hidden");
+    let text = "";
+    if (h.firstScan) {
+      text = "首次扫描：已记录 " + Number(h.count || 0) + " 项基线（" + human(h.totalBytes) +
+        "），下次扫描开始对比新增 / 变大 / 变小 / 消失目录。";
+    } else {
+      const parts = [
+        "新增 " + Number(h.newCount || 0),
+        "变大 " + Number(h.grownCount || 0),
+        "变小 " + Number(h.shrankCount || 0),
+        "消失 " + Number(h.removedCount || 0),
+      ];
+      text = "较上次扫描（" + (timeShort(h.previousAt) || "未知时间") + "）：" + parts.join(" · ") +
+        " · 总体积 " + signedBytes(h.deltaBytes);
+      if (h.removed && h.removed.length) {
+        text += " · 已消失：" + h.removed.slice(0, 3).map((x) => x.name).join("、") +
+          (h.removed.length > 3 ? " 等" : "");
+      }
+    }
+    $("historyText").textContent = text;
+    $("historyText").title = text;
+    const btn = $("historyChangedBtn");
+    if (btn) {
+      const changed = Number(h.changedCount || 0);
+      btn.textContent = state.filter === "changed" ? "显示全部" : ("只看变化（" + changed + "）");
+      btn.disabled = changed === 0 && state.filter !== "changed";
+    }
+  }
+
   function filteredItems() {
     const q = state.query.trim().toLowerCase();
     return items().filter((it) => {
@@ -77,6 +158,7 @@
       if (state.filter === "containers" && it.location !== "libraryContainers" && it.location !== "libraryGroupContainers") return false;
       if (state.filter === "extras" && it.location !== "libraryExtras" && it.location !== "libraryPreferences") return false;
       if (state.filter === "residue" && (((it.attributionHint || {}).installStatus || {}).state !== "not_found")) return false;
+      if (state.filter === "changed" && !isChangedItem(it)) return false;
       if (!q) return true;
       return [it.name, it.path, it.kind, it.whatItIs].join(" ").toLowerCase().includes(q);
     });
@@ -136,6 +218,11 @@
     $("statsText").textContent = items().length + " 项 · " + human(total) + " · " + deep + " 项需深度分析";
     $("scanBtn").disabled = !!d.running;
     $("scanBtn").textContent = d.running ? "扫描中…" : "重新扫描";
+    const changedTab = document.querySelector('.tab[data-filter="changed"]');
+    if (changedTab) {
+      const changedN = items().filter(isChangedItem).length;
+      changedTab.textContent = "较上次变化" + (changedN ? "（" + changedN + "）" : "");
+    }
     const batch = d.batch || {};
     const unmatched = items().filter((it) => !(it.knowledgeMatches && it.knowledgeMatches.length)).length;
     const batchBtn = $("batchBtn");
@@ -215,6 +302,7 @@
     const html = arr.map((it) => {
       const active = it.path === state.selectedPath ? " active" : "";
       const dot = it.needsDeep ? " deep" : " ok";
+      const histTag = historyTagHtml(it);
       return '<div class="item' + active + '" data-path="' + esc(it.path) + '">' +
         '<span class="dot' + dot + '"></span>' +
         '<div class="item-main">' +
@@ -222,7 +310,9 @@
           '<div class="item-kind">' + esc((it.attributionHint && it.attributionHint.owner) ? it.attributionHint.owner : (it.kind || "未分类")) +
             ((((it.attributionHint || {}).installStatus || {}).state === "not_found") ? ' · 可能已卸载' : '') + '</div>' +
         '</div>' +
-        '<div class="item-size">' + human(it.sizeBytes) + '</div>' +
+        '<div class="item-size">' + human(it.sizeBytes) +
+          (histTag ? '<div class="item-hist">' + histTag + '</div>' : '') +
+        '</div>' +
       '</div>';
     }).join("");
     list.innerHTML = html;
@@ -409,6 +499,14 @@
               confidenceLabel(it.confidence) + '</span>' +
             (it.needsDeep ? '<span class="pill warn">建议深度分析</span>' : '<span class="pill good">本地证据较完整</span>') +
             (it.risk === "protected" ? '<span class="pill warn">受保护数据</span>' : '') +
+            (function () {
+              const h = it.historyChange || {};
+              if (h.state === "new") return '<span class="pill good">较上次新增</span>';
+              if (h.state === "grown") return '<span class="pill warn">较上次 ' + signedBytes(h.deltaBytes) + '</span>';
+              if (h.state === "shrank") return '<span class="pill good">较上次 -' + human(Math.abs(h.deltaBytes)) + '</span>';
+              if (h.state === "baseline") return '<span class="pill">首次扫描基线</span>';
+              return "";
+            })() +
           '</div>' +
         '</div>' +
         '<button class="btn small ghost" id="revealBtn">在 Finder 中显示</button>' +
@@ -421,6 +519,7 @@
             '<div class="k">为什么留着</div><div class="v">' + esc(it.whyLeft || "暂无说明") + '</div>' +
           '</div>' +
           (ev.length ? '<ul class="evidence-list">' + ev.slice(0, 14).map((x) => '<li>' + esc(x) + '</li>').join("") + '</ul>' : '') +
+          historyDetailHtml(it) +
         '</div>' +
       '</div>' +
 
@@ -530,6 +629,7 @@
     state.data = d;
     renderTop();
     renderBatchBar();
+    renderHistoryBar();
     renderList(false);
     if (state.selectedPath) {
       if (!items().some((it) => it.path === state.selectedPath)) state.selectedPath = null;
@@ -973,7 +1073,16 @@
       el.classList.add("active");
       state.filter = el.getAttribute("data-filter");
       renderList(true);
+      renderHistoryBar();
     });
+  });
+  $("historyChangedBtn").addEventListener("click", () => {
+    state.filter = state.filter === "changed" ? "all" : "changed";
+    document.querySelectorAll(".tab").forEach((x) => {
+      x.classList.toggle("active", x.getAttribute("data-filter") === state.filter);
+    });
+    renderList(true);
+    renderHistoryBar();
   });
 
   (async function init() {
