@@ -13,6 +13,26 @@ import model as model_mod
 import store
 
 
+def select_batch_items(items, scope="unmatched"):
+    """按范围挑选批量模型分析的条目。
+
+    unmatched：知识库未命中的条目；
+    uncertain：可能残留（本机未找到已安装应用）或尚未确认归属的条目。
+    """
+    scope = str(scope or "unmatched")
+    if scope == "uncertain":
+        picked = []
+        for it in items or []:
+            if not isinstance(it, dict):
+                continue
+            attr = it.get("attributionHint") if isinstance(it.get("attributionHint"), dict) else {}
+            state = (attr.get("installStatus") or {}).get("state") if isinstance(attr.get("installStatus"), dict) else ""
+            if state == "not_found" or not attr.get("owner"):
+                picked.append(it)
+        return picked
+    return [it for it in (items or []) if isinstance(it, dict) and not (it.get("knowledgeMatches") or [])]
+
+
 def _matches_for(item, kb):
     return item.get("knowledgeMatches") or kb.lookup(
         item.get("name") or "",

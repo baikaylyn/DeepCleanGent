@@ -137,9 +137,20 @@
     const unmatched = items().filter((it) => !(it.knowledgeMatches && it.knowledgeMatches.length)).length;
     const batchBtn = $("batchBtn");
     if (batchBtn) {
-      batchBtn.textContent = batch.running ? "批量分析中…" : ("批量分析未命中（" + unmatched + "）");
+      batchBtn.textContent = (batch.running && batch.scope !== "uncertain") ? "批量分析中…" : ("批量分析未命中（" + unmatched + "）");
       batchBtn.disabled = !!batch.running || !!d.running || unmatched === 0 || !d.modelEnabled;
       batchBtn.title = !d.modelEnabled ? "请先在设置中启用本地模型" : (unmatched === 0 ? "所有条目都已命中知识库" : "逐个用本地模型分析知识库未命中的条目，并缓存结果");
+    }
+    const uncertain = items().filter((it) => {
+      const a = it.attributionHint || {};
+      const st = (a.installStatus || {}).state;
+      return st === "not_found" || !a.owner;
+    }).length;
+    const uncertainBtn = $("batchUncertainBtn");
+    if (uncertainBtn) {
+      uncertainBtn.textContent = (batch.running && batch.scope === "uncertain") ? "复核中…" : ("复核可能残留（" + uncertain + "）");
+      uncertainBtn.disabled = !!batch.running || !!d.running || uncertain === 0 || !d.modelEnabled;
+      uncertainBtn.title = !d.modelEnabled ? "请先在设置中启用本地模型" : (uncertain === 0 ? "当前没有可能残留或尚未确认归属的条目" : "用本地模型逐项复核可能残留（本机未找到已安装应用）和尚未确认归属的条目");
     }
   }
 
@@ -155,7 +166,8 @@
       const done = Number(b.done || 0);
       const total = Number(b.total || 0);
       const pct = total > 0 ? Math.round(done * 100 / total) : 0;
-      const parts = ["批量分析 " + done + "/" + total + (b.current ? "：" + b.current : "")];
+      const label = b.scope === "uncertain" ? "复核可能残留/未确认项" : "批量分析";
+      const parts = [label + " " + done + "/" + total + (b.current ? "：" + b.current : "")];
       parts.push("成功 " + Number(b.succeeded || 0) + " · 缓存 " + Number(b.cached || 0) + " · 失败 " + Number(b.failed || 0));
       $("batchText").textContent = parts.join(" · ");
       $("batchText").title = parts.join(" · ");
@@ -244,7 +256,8 @@
   function attributionHtml(it) {
     const a = it.attributionHint || {};
     if (!a.owner) {
-      return '<div class="card muted">暂时没有从本地线索或知识包里确定具体软件；可以交给本地模型进一步分析。</div>';
+      return '<div class="card muted">暂时没有从本地线索或知识包里确定具体软件；可以交给本地模型进一步分析。</div>' +
+        '<div class="kb-reason" style="margin-top:6px">处置建议：归属尚未确认，建议保留，并先查明来源。</div>';
     }
     const conf = a.confidence || "medium";
     const confCls = conf === "high" ? "good" : (conf === "low" ? "warn" : "accent");
@@ -396,8 +409,8 @@
     } catch (e) { /* 忽略：缓存读取失败不影响手动分析 */ }
   }
 
-  async function startBatchAnalyze() {
-    const res = await post("/api/analyze/batch", {});
+  async function startBatchAnalyze(scope) {
+    const res = await post("/api/analyze/batch", { scope: scope || "unmatched" });
     if (!res.ok) {
       alert(res.error || "无法开始批量分析");
       return;
@@ -831,7 +844,8 @@
 
   $("scanBtn").addEventListener("click", startScan);
   $("syncBtn").addEventListener("click", syncKnowledge);
-  $("batchBtn").addEventListener("click", startBatchAnalyze);
+  $("batchBtn").addEventListener("click", () => startBatchAnalyze("unmatched"));
+  $("batchUncertainBtn").addEventListener("click", () => startBatchAnalyze("uncertain"));
   $("exportReportBtn").addEventListener("click", exportReport);
   $("batchCancelBtn").addEventListener("click", cancelBatchAnalyze);
   $("manageCandidatesBtn").addEventListener("click", openCandidates);

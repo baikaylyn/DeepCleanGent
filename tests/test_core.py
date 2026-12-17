@@ -783,6 +783,24 @@ class TestReport(unittest.TestCase):
         self.assertNotIn("<img onerror=x>", html_text)
         self.assertIn("a &amp; b", html_text)
 
+    def test_select_batch_items_scopes(self):
+        import deep_analyze
+        items = [
+            {"name": "a", "knowledgeMatches": [{"id": "x"}],
+             "attributionHint": {"owner": "A", "installStatus": {"state": "not_found"}}},
+            {"name": "b", "knowledgeMatches": [],
+             "attributionHint": {"owner": "B", "installStatus": {"state": "installed"}}},
+            {"name": "c", "knowledgeMatches": [],
+             "attributionHint": {"owner": "C", "installStatus": {"state": "not_found"}}},
+            {"name": "d", "knowledgeMatches": []},
+            {"name": "e", "knowledgeMatches": [{"id": "y"}],
+             "attributionHint": {"owner": "E", "installStatus": {"state": "installed"}}},
+        ]
+        unmatched = [it["name"] for it in deep_analyze.select_batch_items(items, "unmatched")]
+        self.assertEqual(unmatched, ["b", "c", "d"])
+        uncertain = [it["name"] for it in deep_analyze.select_batch_items(items, "uncertain")]
+        self.assertEqual(uncertain, ["a", "c", "d"])
+
     def test_report_empty_items_raises(self):
         import report
         with self.assertRaises(RuntimeError):

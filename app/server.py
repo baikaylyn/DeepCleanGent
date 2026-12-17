@@ -55,7 +55,7 @@ class AppState:
         self.batch = {
             "running": False, "total": 0, "done": 0,
             "succeeded": 0, "cached": 0, "failed": 0,
-            "current": "", "canceled": False,
+            "current": "", "canceled": False, "scope": "",
             "startedAt": None, "finishedAt": None,
         }
 
@@ -171,31 +171,32 @@ class AppState:
         with self.lock:
             return copy.deepcopy(self.batch)
 
-    def start_batch(self, force=False):
+    def start_batch(self, force=False, scope="unmatched"):
+        scope = "uncertain" if str(scope or "") == "uncertain" else "unmatched"
         with self.lock:
             if self.batch.get("running"):
                 return {"ok": True, "started": False, "message": "批量分析正在进行中",
                         "batch": self.batch_snapshot()}
             with self.lock:
-                unmatched = [
+                selected = [
                     copy.deepcopy(it)
-                    for it in (self.state.get("items") or [])
-                    if not (it.get("knowledgeMatches") or [])
+                    for it in deep_analyze.select_batch_items(self.state.get("items") or [], scope)
                 ]
-            if not unmatched:
-                return {"ok": False, "error": "当前没有知识库未命中的条目"}
-            self.batch_items = unmatched
+            if not selected:
+                return {"ok": False, "error": ("当前没有可能残留或尚未确认归属的条目" if scope == "uncertain"
+                                               else "当前没有知识库未命中的条目")}
+            self.batch_items = selected
             self.batch = {
-                "running": True, "total": len(unmatched), "done": 0,
+                "running": True, "total": len(selected), "done": 0,
                 "succeeded": 0, "cached": 0, "failed": 0,
-                "current": "", "canceled": False,
+                "current": "", "canceled": False, "scope": scope,
                 "startedAt": time.time(), "finishedAt": None,
             }
             self.batch_thread = threading.Thread(
                 target=self._run_batch, args=(bool(force),), daemon=True
             )
             self.batch_thread.start()
-            return {"ok": True, "started": True, "total": len(unmatched),
+            return {"ok": True, "started": True, "total": len(selected), "scope": scope,
                     "batch": self.batch_snapshot()}
 
     def cancel_batch(self):
@@ -364,7 +365,7 @@ class Handler(BaseHTTPRequestHandler):
                 APP.remember_analysis(item.get("path") or "", res)
                 self._send_json(res)
             elif path == "/api/analyze/batch":
-                res = APP.start_batch(force=bool(body.get("force")))
+                res = APP.start_batch(force=bool(body.get("force")), scope=str(body.get("scope") or "unmatched"))
                 self._send_json(res)
             elif path == "/api/analyze/cancel":
                 self._send_json(APP.cancel_batch())

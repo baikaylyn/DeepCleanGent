@@ -1,3 +1,8 @@
+## 0.15.0
+- 新增「复核可能残留」批量范围：`deep_analyze.select_batch_items(items, scope)` 支持 `unmatched`（知识库未命中）与 `uncertain`（`installStatus.state == not_found` 或尚无归属）；`POST /api/analyze/batch` 接受 `scope`，批次状态记录 `scope`，进度条文案区分两种批量。
+- 顶栏新增「复核可能残留（N）」按钮，数量随扫描和筛选实时统计；尚未确认归属的详情卡片也会显示「归属尚未确认，建议保留，并先查明来源」处置建议。
+- 新增批量范围筛选单测，共 39 项。
+
 ## 0.14.0
 - 新增自包含 HTML 可视化报告 `report.build_html_report()`：不依赖外部资源，深色界面，含状态统计卡片、按关联软件状态筛选按钮、关键字搜索，以及名称/路径/类型、归属与用途、关联状态与提示、大小、处置建议与删除影响、判断依据列；所有文本经过 HTML 转义。
 - 「导出报告」同时生成 Markdown 与 HTML（同名不同后缀）到 Downloads，`POST /api/report/export` 返回 `htmlPath` 并在完成弹窗中列出两份文件。
