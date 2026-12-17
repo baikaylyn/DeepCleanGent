@@ -7,14 +7,15 @@ DeepCleanGent 复用 ClearGent 的扫描内核，但目标不同：不只判断�
 ## 下载安装
 
 - Release 页面：<https://github.com/baikaylyn/DeepCleanGent/releases/latest>
-- 安装包：`DeepCleanGent-0.12.0.dmg`（macOS 11+，Apple Silicon 使用包内 arm64 运行时，Intel 首次使用自动下载 x64 运行时；模型首次使用在 App 内下载）
+- 安装包：`DeepCleanGent-0.13.0.dmg`（macOS 11+，Apple Silicon 使用包内 arm64 运行时，Intel 首次使用自动下载 x64 运行时；模型首次使用在 App 内下载）
 - 首次打开如遇系统拦阻：右键 App → 打开，或到「系统设置 → 隐私与安全性」允许。
 
-## 当前版本（0.12.0）
+## 当前版本（0.13.0）
 
 - macOS 原生 WKWebView 外壳（`/Applications/DeepCleanGent.app`），内部启动 App 自带的独立 Python 运行时运行本地服务（用户无需另装 Python / Command Line Tools），只监听 `127.0.0.1`。
 - 扫描 ClearGent 的残留 / 缓存 / 大文件位置，并补充主目录顶层隐藏目录（≥30 MB，最多 40 个；跳过 `.Trash` / `.ssh` / `.git` 等）。
 - 内置知识库 `app/data/knowledge.json`（103 条），按目录名、bundle id、路径和关键词命中并返回匹配理由。
+- 归属卡片新增「处置建议」：按关联软件状态自动给出只读参考（可能已卸载/仍已安装/系统组件/项目元数据），报告新增总览表、逐项处置建议与判断依据。
 - 新增「可能残留」筛选标签：只显示本机未找到已安装应用的条目，列表副标题标注「可能已卸载」；顶部新增「导出报告」按钮，把当前扫描结果按可能残留/已安装应用/系统组件/项目元数据分组导出为 Markdown 报告到 Downloads。
 - 归属卡片新增「关联软件状态」：标注本机已安装（含应用路径）、macOS 系统组件、未检测到已安装应用（可能已卸载/名称不同/命令行工具）或来自项目元数据；按软件名/括号别名严格匹配，避免把微信开发者工具误配到 WeChat。
 - 新增 `~/Library/Preferences` 偏好设置文件扫描（`.plist`，≥8 KB，取占用最大的 20 项，默认开启、设置可关闭）；去掉 `.plist` 后缀后按包标识/厂商/已安装应用归因，归入「其他残留」筛选标签。

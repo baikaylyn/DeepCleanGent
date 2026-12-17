@@ -4,6 +4,12 @@ from __future__ import annotations
 import os
 import time
 
+try:
+    from local_evidence import advice_for_state
+except Exception:  # noqa: BLE001
+    def advice_for_state(state):
+        return "归属尚未确认：建议保留，并先查明来源。"
+
 
 def _human(n):
     try:
@@ -56,6 +62,24 @@ def build_report(items, generated_at=None):
         "> DeepCleanGent 第一版只读分析，不会删除任何文件。以下按关联软件状态分组，供人工判断；删除影响来自本地线索或知识包，请结合实际情况决定。",
         "",
     ])
+    if items:
+        def _cell(val, limit=64):
+            text = str(val or "").replace("|", "／").replace("\n", " ").strip()
+            return text if len(text) <= limit else text[:limit - 1] + "…"
+        lines.append("## 总览")
+        lines.append("")
+        lines.append("| 名称 | 归属软件/项目 | 关联软件状态 | 大小 | 处置建议 |")
+        lines.append("|---|---|---|---|---|")
+        for it in items:
+            state, attr = _status_of(it)
+            title = it.get("name") or os.path.basename(str(it.get("path") or "")) or "未命名"
+            st = attr.get("installStatus") if isinstance(attr.get("installStatus"), dict) else {}
+            advice = st.get("advice") or advice_for_state(state)
+            lines.append("| %s | %s | %s | %s | %s |" % (
+                _cell(title), _cell(attr.get("owner") or "尚未确认"),
+                _cell(STATUS_LABELS.get(state, state), 40), _human(it.get("sizeBytes")),
+                _cell(advice, 48)))
+        lines.append("")
     for k in STATUS_ORDER:
         entries = groups[k]
         if not entries:
@@ -77,6 +101,9 @@ def build_report(items, generated_at=None):
             st = attr.get("installStatus") if isinstance(attr.get("installStatus"), dict) else {}
             if st.get("note"):
                 lines.append("- 关联软件状态：%s" % st.get("note"))
+            lines.append("- 处置建议：%s" % (st.get("advice") or advice_for_state(k)))
+            if attr.get("basis"):
+                lines.append("- 判断依据：%s" % attr.get("basis"))
             impact = attr.get("deleteImpact")
             if not impact:
                 for m in it.get("knowledgeMatches") or []:

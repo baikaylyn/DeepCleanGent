@@ -255,9 +255,10 @@
       not_found: ["未找到已安装应用", "warn"],
       project: ["项目/应用元数据", "accent"],
     }[inst.state] || [];
-    const instHtml = inst.note ? '<div class="kb-reason" style="margin-top:6px">关联软件状态：' +
+    const instHtml = (inst.note ? '<div class="kb-reason" style="margin-top:6px">关联软件状态：' +
       (instMeta.length ? '<span class="pill ' + instMeta[1] + '">' + esc(instMeta[0]) + '</span> ' : '') +
-      esc(inst.note) + '</div>' : '';
+      esc(inst.note) + '</div>' : '') +
+      (inst.advice ? '<div class="kb-reason" style="margin-top:4px">处置建议：' + esc(inst.advice) + '</div>' : '');
     return '<div class="attribution-card">' +
       '<div class="analysis-title"><span>本地归属：' + esc(a.owner) + '</span>' +
       '<span class="pill ' + confCls + '">' + esc(confidenceLabel(conf)) + '</span></div>' +

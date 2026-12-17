@@ -446,10 +446,12 @@ class TestLocalEvidence(unittest.TestCase):
         self.assertEqual(item["attributionHint"]["source"], "installedApp")
         self.assertEqual(item["attributionHint"]["installStatus"]["state"], "installed")
         self.assertIn("/Applications/Foo.app", item["attributionHint"]["installStatus"]["note"])
+        self.assertIn("建议保留", item["attributionHint"]["installStatus"]["advice"])
         unknown = {"name": "x", "path": "/nonexistent/x", "attributionHint": {
             "owner": "未知软件", "source": "knowledge", "confidence": "high", "bundleId": ""}}
         local_evidence.annotate_installation(unknown, apps=apps)
         self.assertEqual(unknown["attributionHint"]["installStatus"]["state"], "not_found")
+        self.assertIn("可能已卸载", unknown["attributionHint"]["installStatus"]["advice"])
         system = {"name": "x", "path": "/nonexistent/x", "attributionHint": {
             "owner": "macOS 系统组件（geod）", "source": "reverseDns", "bundleId": "com.apple.geod"}}
         local_evidence.annotate_installation(system, apps=apps)
@@ -736,6 +738,7 @@ class TestReport(unittest.TestCase):
             {"name": "Application Support/OldApp", "path": "/x/OldApp", "sizeBytes": 2048,
              "kind": "应用数据目录", "locationTitle": "Library/Application Support 应用数据",
              "attributionHint": {"owner": "OldApp", "confidence": "high", "purpose": "旧应用数据",
+                                 "basis": "反向域名 oldapp 匹配",
                                  "installStatus": {"state": "not_found", "note": "本机未找到同名软件"}}},
             {"name": "Application Support/RunningApp", "path": "/x/RunningApp", "sizeBytes": 1024,
              "attributionHint": {"owner": "RunningApp", "confidence": "high",
@@ -748,6 +751,10 @@ class TestReport(unittest.TestCase):
         self.assertLess(text.index("## 可能残留"), text.index("## 本机已安装应用相关数据"))
         self.assertIn("### Application Support/OldApp", text)
         self.assertIn("关联软件状态：本机未找到同名软件", text)
+        self.assertIn("| 名称 | 归属软件/项目 | 关联软件状态 | 大小 | 处置建议 |", text)
+        self.assertIn("## 总览", text)
+        self.assertIn("- 处置建议：", text)
+        self.assertIn("- 判断依据：反向域名 oldapp 匹配", text)
         tmp = tempfile.mkdtemp()
         try:
             res = report.export(items, dest_dir=tmp)

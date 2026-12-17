@@ -804,12 +804,27 @@ def _installation_status(attr, apps):
     return {"state": "not_found", "note": "本机已安装应用列表里没有找到同名软件，可能已卸载、名称不同，或它来自命令行/开发工具。"}
 
 
+ADVICE_BY_STATE = {
+    "not_found": "可能已卸载：先确认不再需要该软件，并备份重要数据后再清理；不要直接删除不确定的文件。",
+    "installed": "软件仍已安装：建议保留，除非已确认不再使用；清理可能丢失登录状态、配置或聊天记录。",
+    "system": "macOS 系统组件：请保留，不要手动删除。",
+    "project": "来自项目或便携应用元数据：确认该项目/应用是否还在使用，再决定是否保留。",
+    "unknown": "归属尚未确认：建议保留，并先查明来源。",
+}
+
+
+def advice_for_state(state):
+    return ADVICE_BY_STATE.get(str(state or ""), ADVICE_BY_STATE["unknown"])
+
+
 def annotate_installation(item, apps=None):
     attr = item.get("attributionHint") if isinstance(item.get("attributionHint"), dict) else None
     if not attr or not attr.get("owner"):
         return item
     try:
-        attr["installStatus"] = _installation_status(attr, apps or [])
+        st = _installation_status(attr, apps or [])
+        st["advice"] = advice_for_state(st.get("state"))
+        attr["installStatus"] = st
     except Exception:  # noqa: BLE001
         pass
     return item
