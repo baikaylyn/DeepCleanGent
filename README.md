@@ -7,11 +7,12 @@ DeepCleanGent 复用 ClearGent 的扫描内核，但目标不同：不只判断�
 ## 下载安装
 
 - Release 页面：<https://github.com/baikaylyn/DeepCleanGent/releases/latest>
-- 安装包：`DeepCleanGent-0.18.0.dmg`（macOS 11+，Apple Silicon 使用包内 arm64 运行时，Intel 首次使用自动下载 x64 运行时；模型首次使用在 App 内下载）
+- 安装包：`DeepCleanGent-0.19.0.dmg`（macOS 11+，Apple Silicon 使用包内 arm64 运行时，Intel 首次使用自动下载 x64 运行时；模型首次使用在 App 内下载）
 - 首次打开如遇系统拦阻：右键 App → 打开，或到「系统设置 → 隐私与安全性」允许。
 
-## 当前版本（0.18.0）
+## 当前版本（0.19.0）
 
+- 同步 WorkBuddy 数据目录只读解释：`.workbuddy` / `.workbuddy-ai` 的 `workspace/sessions` 明确说明为 `modify_backup_v2/commits/*/snapshots` 修改前回退快照；只有经 ClearGent 1.7.0 大文件模式核验（GitHub Release 或外置卷同名同大小且 SHA-256 一致）的安装包快照才标「已验证备份」，其余保留；DeepCleanGent 仍只读、不参与删除。内置知识库与 GitHub 知识包同步 v7。
 - 新增「扫描历史对比」：每次扫描完成后在本地保存轻量快照（最多保留 10 次），下次扫描时自动标注每个目录为「新增 / 变大 / 变小 / 持平 / 首次扫描基线」，并统计消失目录与总体积变化（变化阈值 1 MB，避免轻微波动刷屏）。
 - 顶栏状态区下方新增历史摘要条（新增/变大/变小/消失数量、总体积增减、已消失目录名），支持一键「只看变化」；侧栏新增「较上次变化」筛选标签，列表和详情页同步显示变化徽标与上次体积对比。
 - 历史快照仅保存在 `~/Library/Application Support/DeepCleanGent/history.json`，只记录路径、体积、归属等轻量信息，不上传网络、不影响扫描速度；单测增至 47 项。
@@ -20,7 +21,7 @@ DeepCleanGent 复用 ClearGent 的扫描内核，但目标不同：不只判断�
 - 详情页在后台 900ms 轮询刷新时改为按内容签名比对，仅当条目、分析结果、追问状态或模型名称变化时才重绘，避免输入框内容与焦点被轮询清空。
 - macOS 原生 WKWebView 外壳（`/Applications/DeepCleanGent.app`），内部启动 App 自带的独立 Python 运行时运行本地服务（用户无需另装 Python / Command Line Tools），只监听 `127.0.0.1`。
 - 扫描 ClearGent 的残留 / 缓存 / 大文件位置，并补充主目录顶层隐藏目录（≥30 MB，最多 40 个；跳过 `.Trash` / `.ssh` / `.git` 等）。
-- 内置知识库 `app/data/knowledge.json`（103 条），按目录名、bundle id、路径和关键词命中并返回匹配理由。
+- 内置知识库 `app/data/knowledge.json`（109 条），按目录名、bundle id、路径和关键词命中并返回匹配理由。
 - 新增专属应用图标与界面 Logo：与 Gent 系列统一的浅白圆角玻璃底、青绿渐变文件夹与放大镜、暖橙星光点缀，已生成 AppIcon.icns 并用于应用图标、窗口顶栏 Logo 与网页 favicon；图标生成脚本改为直接基于 1024 源图（不依赖 Pillow）。
 - 顶栏新增「复核可能残留（N）」：只把可能残留（本机未找到已安装应用）和尚未确认归属的条目交给本地模型逐项复核，与「批量分析未命中」分开；尚未确认归属的条目也会显示处置建议。
 - 新增自包含 HTML 可视化报告：点击「导出报告」时同时生成 Markdown 与 HTML（深色界面、状态统计卡片、按关联状态筛选、关键字搜索、归属/用途/处置建议/删除影响/判断依据一览），可离线打开与分享。

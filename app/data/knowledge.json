@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.17.6",
-  "updatedAt": "2026-12-17",
+  "version": "2026.12.18.7",
+  "updatedAt": "2026-12-18",
   "entries": [
     {
       "id": "dot-local",
@@ -165,14 +165,17 @@
       "keywords": [
         "workbuddy",
         "workspace",
+        "sessions",
+        "modify_backup_v2",
+        "snapshots",
         "traces"
       ],
       "owner": "WorkBuddy",
-      "purpose": "WorkBuddy / WorkBuddy AI 的工作区、任务记录、插件、工具链和日志。",
-      "deleteImpact": "不要整目录删除，workspace/projects 里是任务成果；只适合清 logs、traces、cache 等可再生部分。",
+      "purpose": "WorkBuddy / WorkBuddy AI 的本机数据目录。workspace/sessions 是修改前回退快照（modify_backup_v2/commits/*/snapshots），保存旧版本文件与 .dmg/.pkg/.apk 安装包副本；projects 是项目数据，blobs 是附件内容缓存，file-history 是修改历史，plugins 是已装插件，binaries 与 app 是运行所需组件，logs/cache/clipboard-images/connectors-marketplace-sources 可再生。",
+      "deleteImpact": "不要整目录删除：projects、file-history、plugins 里有项目数据、修改历史与已装插件。workspace/sessions 里只有经 ClearGent 大文件模式用文件名+大小+SHA-256 与 GitHub Release 或外置卷副本核对一致的安装包快照才标「已验证备份」并可单独清理；其余回退快照未确认备份，应保留。logs、cache 等可再生部分可按需清理；DeepCleanGent 只读，不执行删除。",
       "confidence": "high",
       "source": "github",
-      "updatedAt": "2026-12-17"
+      "updatedAt": "2026-12-18"
     },
     {
       "id": "dot-cache",

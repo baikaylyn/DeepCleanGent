@@ -45,22 +45,29 @@ DIR_MIN_SIZE = 400 * 1024 * 1024
 HIDDEN_DIR_INFO = {
     ".workbuddy": (
         "WorkBuddy", "WorkBuddy",
-        "WorkBuddy（/Applications/WorkBuddy.app）的本机数据目录，不是系统垃圾。主要包含："
-        "workspace（任务工作区与运行环境）、projects（项目数据）、binaries（下载的工具链/运行环境）、"
-        "blobs（附件与内容缓存）、connectors-marketplace-sources 与 plugins（插件市场缓存和已装插件）、"
-        "file-history（文件修改历史）、traces / logs（运行轨迹和日志）、cache。",
-        "不要整目录删除：workspace、projects、file-history 里是你的任务记录和工作成果，"
-        "删掉会丢失。想减体积只清可再生部分：logs、traces、cache、connectors-marketplace-sources"
-        "（共约 1 GB 量级）；binaries 删除后下次需要时会重新下载工具链。"),
+        "WorkBuddy 的本机数据目录（应用本体在 /Applications/WorkBuddy.app），不是系统垃圾。"
+        "workspace/sessions 是修改文件前留下的回退快照（modify_backup_v2/commits/*/snapshots），"
+        "保存旧版本文件副本，包括 .dmg/.pkg/.apk 安装包、截图、视频和文档；"
+        "projects 是项目数据，blobs 是附件与内容缓存，file-history 是文件修改历史，"
+        "plugins 是已装插件与缓存，binaries / app / remote / remote-package 是运行所需的工具链与程序，"
+        "logs / cache / clipboard-images / connectors-marketplace-sources 是可再生的日志与缓存。",
+        "不要整目录删除：projects、file-history、plugins 里有项目数据、修改历史和已装插件，"
+        "删掉会丢失或需要重装。workspace/sessions 是回退快照，不等于有备份："
+        "只有文件名、大小和 SHA-256 与 GitHub Release 或外置卷副本完全一致的安装包快照，"
+        "经 ClearGent 大文件模式核验后才会标为「已验证备份」并可单独清理；"
+        "其余未确认备份的回退快照应保留。DeepCleanGent 只做只读解释，不执行删除。"),
     ".workbuddy-ai": (
         "WorkBuddy AI", "WorkBuddy AI",
-        "WorkBuddy AI（/Applications/WorkBuddy AI.app）的本机数据目录，不是系统垃圾。主要包含："
-        "workspace（任务工作区与运行环境）、projects（项目数据）、binaries（下载的工具链/运行环境）、"
-        "blobs（附件与内容缓存）、plugins / connectors（插件）、file-history（文件修改历史）、"
-        "traces / logs（运行轨迹和日志）、clipboard-images（剪贴板图片缓存）、cache。",
-        "不要整目录删除：workspace、projects、file-history 里是你的任务记录和工作成果，"
-        "删掉会丢失。想减体积只清可再生部分：logs、traces、cache、clipboard-images、plugins 缓存；"
-        "binaries 删除后下次需要时会重新下载工具链。"),
+        "WorkBuddy AI 的本机数据目录（应用本体在 /Applications/WorkBuddy AI.app），不是系统垃圾。"
+        "workspace/sessions 是修改文件前留下的回退快照（modify_backup_v2/commits/*/snapshots），"
+        "保存旧版本文件副本，可能包含旧安装包、截图、视频和文档；"
+        "projects 是项目数据，blobs 是附件与内容缓存，file-history 是文件修改历史，"
+        "plugins / connectors 是插件，binaries / app / remote / remote-package 是运行所需组件，"
+        "logs / cache / clipboard-images / connectors-marketplace-sources 是可再生的日志与缓存。",
+        "不要整目录删除：projects、file-history、plugins 里有项目数据、修改历史和已装插件。"
+        "workspace/sessions 的回退快照只有经 ClearGent 大文件模式核验与 GitHub Release 或外置卷副本 "
+        "SHA-256 一致后，才会标为「已验证备份」并允许单独清理；未确认备份的快照应保留。"
+        "logs、cache、clipboard-images 等可再生缓存可按需清理。DeepCleanGent 只读，不执行删除。"),
 }
 
 

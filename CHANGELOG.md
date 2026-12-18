@@ -1,3 +1,9 @@
+## 0.19.0
+- 同步 WorkBuddy / WorkBuddy AI 数据目录的只读解释（`app/large.py` `HIDDEN_DIR_INFO`）：`.workbuddy` 与 `.workbuddy-ai` 的 `workspace/sessions` 明确为 `modify_backup_v2/commits/*/snapshots` 修改前回退快照，不是任务工作区；说明其中旧安装包、截图、视频和文档副本的性质，以及 `projects` / `blobs` / `file-history` / `plugins` / `binaries` / `logs` / `cache` 等子目录用途。
+- 删除建议与 ClearGent 1.7.0 对齐：只有经 ClearGent 大文件模式用文件名、大小、SHA-256 与 GitHub Release 或外置卷副本核对一致的安装包快照才标「已验证备份」并可单独清理，未确认备份的回退快照保留；强调 DeepCleanGent 只读、不执行删除。
+- `app/data/knowledge.json` 的 `workbuddy` 条目同步更新（关键词新增 sessions / modify_backup_v2 / snapshots，版本 2026.12.18.7）；GitHub 知识包仓库发布 v7（commit 2b771c2，tag v7，manifest sha256 e1e67d5e9f48540e0fddf153186574561439051e462d22ca73ef7c39f1e64af4）。
+- 新增 2 项 WorkBuddy 解释同步单测，共 49 项单测通过。
+
 ## 0.18.0
 - 新增 `app/history.py`：扫描完成后保存轻量历史快照（最多 10 次，原子写入 `history.json`），下次扫描对比上次快照并给条目写入 `historyChange`（`baseline/new/grown/shrank/same`），统计新增/变大/变小/消失数量、总体积变化与已消失目录列表；变化阈值 1 MB；历史文件损坏或写入失败时不影响扫描本身。
 - `deep_engine.run_scan` 在知识包匹配后调用历史对比，把摘要写入 `AppState.history` 并随 `/api/state` 返回。
